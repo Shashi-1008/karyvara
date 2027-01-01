@@ -102,3 +102,14 @@ class IntakeOut(BaseModel):
 
 class ProjectDetailOut(ProjectOut):
     tasks: list[TaskOut]
+
+
+class AuditLogOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    actor: str
+    action: str
+    detail: str
+    entity_type: str | None
+    created_at: datetime

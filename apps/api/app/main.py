@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 from app.db import get_db
 from app.models import Agent, Approval, AuditLog, BrainItem, Project, Task, Workspace
 from app.orchestrator import build_plan
-from app.schemas import AgentOut, ApprovalOut, BrainItemOut, BriefOut, DecisionIn, IntakeOut, ProjectDetailOut, ProjectIntakeIn, ProjectOut, TaskOut
+from app.schemas import AgentOut, ApprovalOut, AuditLogOut, BrainItemOut, BriefOut, DecisionIn, IntakeOut, ProjectDetailOut, ProjectIntakeIn, ProjectOut, TaskOut
 
 app = FastAPI(title="Karyvara API", version="0.1.0")
 
@@ -169,4 +169,17 @@ def get_project(project_id: uuid.UUID, db: Session = Depends(get_db)) -> Project
     return ProjectDetailOut(
         **ProjectOut.model_validate(project).model_dump(),
         tasks=[TaskOut.model_validate(task) for task in tasks],
+    )
+
+
+@app.get("/audit", response_model=list[AuditLogOut])
+def list_audit(db: Session = Depends(get_db)) -> list[AuditLog]:
+    workspace = tag_workspace(db)
+    return list(
+        db.scalars(
+            select(AuditLog)
+            .where(AuditLog.workspace_id == workspace.id)
+            .order_by(AuditLog.created_at.desc())
+            .limit(20)
+        )
     )
