@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 from app.db import get_db
 from app.models import Agent, Approval, AuditLog, BrainItem, Project, Task, Workspace
 from app.orchestrator import build_plan
-from app.schemas import AgentOut, ApprovalOut, BrainItemOut, BriefOut, DecisionIn, IntakeOut, ProjectIntakeIn, ProjectOut, TaskOut
+from app.schemas import AgentOut, ApprovalOut, BrainItemOut, BriefOut, DecisionIn, IntakeOut, ProjectDetailOut, ProjectIntakeIn, ProjectOut, TaskOut
 
 app = FastAPI(title="Karyvara API", version="0.1.0")
 
@@ -153,3 +153,20 @@ def project_intake(payload: ProjectIntakeIn, db: Session = Depends(get_db)) -> I
 def list_projects(db: Session = Depends(get_db)) -> list[Project]:
     workspace = tag_workspace(db)
     return list(db.scalars(select(Project).where(Project.workspace_id == workspace.id).order_by(Project.created_at.desc())))
+
+
+@app.get("/projects/{project_id}", response_model=ProjectDetailOut)
+def get_project(project_id: uuid.UUID, db: Session = Depends(get_db)) -> ProjectDetailOut:
+    workspace = tag_workspace(db)
+    project = db.get(Project, project_id)
+    if project is None or project.workspace_id != workspace.id:
+        raise HTTPException(status_code=404, detail="Project not found")
+    tasks = list(
+        db.scalars(
+            select(Task).where(Task.project_id == project.id).order_by(Task.position)
+        )
+    )
+    return ProjectDetailOut(
+        **ProjectOut.model_validate(project).model_dump(),
+        tasks=[TaskOut.model_validate(task) for task in tasks],
+    )

@@ -98,3 +98,7 @@ class IntakeOut(BaseModel):
     project: ProjectOut
     tasks: list[TaskOut]
     approval: ApprovalOut
+
+
+class ProjectDetailOut(ProjectOut):
+    tasks: list[TaskOut]
