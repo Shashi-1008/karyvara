@@ -1,62 +1,80 @@
 import { DecisionCard } from "@/components/decision-card";
 import { GlassPanel } from "@/components/glass-panel";
 import { IntentBar } from "@/components/intent-bar";
-import { PresenceOrb, type AgentState } from "@/components/presence-orb";
+import { PresenceOrb } from "@/components/presence-orb";
+import { connection } from "next/server";
+import { getAgents, getBrief } from "@/lib/api";
 
-const team: { name: string; role: string; initials: string; state: AgentState }[] = [
-  { name: "Shashi", role: "Head", initials: "SH", state: "live" },
-  { name: "Nishu", role: "Chief of Staff", initials: "NI", state: "live" },
-  { name: "Sales", role: "Business Development", initials: "BD", state: "idle" },
-  { name: "Product", role: "Business Analyst", initials: "PA", state: "idle" },
-  { name: "Architect", role: "Solution Architect", initials: "SA", state: "idle" },
-  { name: "Design", role: "UI/UX Designer", initials: "UX", state: "idle" },
-  { name: "Frontend", role: "Frontend Developer", initials: "FE", state: "idle" },
-  { name: "Backend", role: "Backend Developer", initials: "BE", state: "idle" },
-  { name: "AI/ML", role: "AI/ML Engineer", initials: "AI", state: "idle" },
-  { name: "QA", role: "QA / Tester", initials: "QA", state: "verified" },
-  { name: "DevOps", role: "DevOps", initials: "DO", state: "idle" },
-  { name: "Security", role: "Security Reviewer", initials: "SE", state: "idle" },
-];
+function initials(name: string): string {
+  return name
+    .split(/[\s/]+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? "")
+    .join("");
+}
 
-export default function Home() {
+export default async function Home() {
+  await connection();
+  const [agents, brief] = await Promise.all([getAgents(), getBrief()]);
+  const team = agents ?? [];
+  const apiOnline = agents !== null && brief !== null;
+
   return (
-    <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-10 px-6 py-14">
+    <main className="mx-auto flex min-h-screen w-full max-w-5xl flex-col gap-8 px-6 py-14">
       <header className="text-center">
-        <p className="text-xs font-semibold tracking-[0.3em] text-live uppercase">
+        <p className="text-xs font-semibold tracking-[0.35em] text-live uppercase">
           Karyvara by TAG
         </p>
-        <h1 className="mt-3 text-5xl font-semibold tracking-tight text-paper">
+        <h1 className="mt-4 text-5xl font-semibold tracking-tight text-paper sm:text-6xl">
           One head. Many minds.
         </h1>
         <p className="mx-auto mt-4 max-w-xl text-base leading-7 text-muted">
           Your AI company team, under your command. Scope document in,
           approved final product out.
         </p>
+        <p className="mt-4 text-sm text-faint">
+          {apiOnline
+            ? `${brief.workspace} workspace · ${brief.agents_total} agents · ${brief.agents_live} live · ${brief.approvals_pending} decisions waiting`
+            : "API offline — start it with: cd apps/api && uv run uvicorn app.main:app --port 8000"}
+        </p>
       </header>
 
       <IntentBar />
 
       <GlassPanel className="p-6">
-        <h2 className="text-sm font-semibold tracking-[0.18em] text-muted uppercase">
+        <h2 className="text-xs font-semibold tracking-[0.3em] text-muted uppercase">
           The company
         </h2>
-        <ul className="mt-5 grid grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-4">
-          {team.map((member) => (
-            <li key={member.name} className="flex items-center gap-3">
-              <PresenceOrb
-                initials={member.initials}
-                state={member.state}
-                label={member.name + ", " + member.role}
-              />
-              <span>
-                <span className="block text-sm font-medium text-paper">
-                  {member.name}
-                </span>
-                <span className="block text-xs text-faint">{member.role}</span>
-              </span>
+        {apiOnline ? (
+          <ul className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            <li className="flex items-center gap-3">
+              <PresenceOrb initials="SH" state="live" label="Shashi, Head, live" />
+              <div>
+                <p className="text-sm font-medium text-paper">Shashi</p>
+                <p className="text-xs text-faint">Head</p>
+              </div>
             </li>
-          ))}
-        </ul>
+            {team.map((agent) => (
+              <li key={agent.id} className="flex items-center gap-3">
+                <PresenceOrb
+                  initials={initials(agent.name)}
+                  state={agent.state}
+                  label={`${agent.name}, ${agent.role}, ${agent.state}`}
+                />
+                <div>
+                  <p className="text-sm font-medium text-paper">{agent.name}</p>
+                  <p className="text-xs text-faint">{agent.role}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="mt-4 text-sm text-muted">
+            The company roster loads from PostgreSQL through the API. Start the
+            API and refresh — no fake data is shown here.
+          </p>
+        )}
       </GlassPanel>
 
       <DecisionCard
