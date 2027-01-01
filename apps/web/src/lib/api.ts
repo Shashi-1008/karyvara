@@ -44,3 +44,20 @@ export function getAgents(): Promise<Agent[] | null> {
 export function getBrief(): Promise<Brief | null> {
   return getJson<Brief>("/brief");
 }
+
+export type Approval = {
+  id: string;
+  kind: string;
+  title: string;
+  why: string;
+  cost_usd: number;
+  risk: string;
+  confidence: number;
+  recommendation: string;
+  status: string;
+  created_at: string;
+};
+
+export function getApprovals(): Promise<Approval[] | null> {
+  return getJson<Approval[]>("/approvals");
+}
