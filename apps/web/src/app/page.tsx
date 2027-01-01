@@ -6,6 +6,7 @@ import { IntentBar } from "@/components/intent-bar";
 import { ScopeIntake } from "@/components/scope-intake";
 import { TaskActions } from "@/components/task-actions";
 import { BrainAdd } from "@/components/brain-add";
+import { AgentAdd } from "@/components/agent-add";
 import { PresenceOrb } from "@/components/presence-orb";
 import {
   getAgents,
@@ -71,6 +72,7 @@ async function CompanySection() {
             API and refresh — no fake data is shown here.
           </p>
         )}
+        {apiOnline ? <AgentAdd /> : null}
       </GlassPanel>
     </>
   );

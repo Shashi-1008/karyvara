@@ -129,3 +129,10 @@ class BrainItemIn(BaseModel):
     title: str
     body: str
     visibility: str = "shared"
+
+
+class AgentIn(BaseModel):
+    name: str
+    role: str
+    department: str
+    kind: str = "ai"

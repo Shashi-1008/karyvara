@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 from app.db import get_db
 from app.models import Agent, Approval, AuditLog, BrainItem, Project, Task, Workspace
 from app.orchestrator import build_plan
-from app.schemas import AgentOut, ApprovalOut, AuditLogOut, BrainItemIn, BrainItemOut, BriefOut, DecisionIn, IntakeOut, IntentIn, IntentOut, ProjectDetailOut, ProjectIntakeIn, ProjectOut, TaskOut
+from app.schemas import AgentIn, AgentOut, ApprovalOut, AuditLogOut, BrainItemIn, BrainItemOut, BriefOut, DecisionIn, IntakeOut, IntentIn, IntentOut, ProjectDetailOut, ProjectIntakeIn, ProjectOut, TaskOut
 
 app = FastAPI(title="Karyvara API", version="0.1.0")
 
@@ -357,3 +357,41 @@ def add_brain_item(payload: BrainItemIn, db: Session = Depends(get_db)) -> Brain
     db.commit()
     db.refresh(item)
     return item
+
+
+@app.post("/agents", response_model=AgentOut, status_code=201)
+def create_agent(payload: AgentIn, db: Session = Depends(get_db)) -> Agent:
+    workspace = tag_workspace(db)
+    if payload.kind not in {"ai", "human"}:
+        raise HTTPException(status_code=422, detail="kind must be ai or human")
+    name = payload.name.strip()
+    role = payload.role.strip()
+    department = payload.department.strip()
+    if len(name) < 2 or len(role) < 3 or len(department) < 2:
+        raise HTTPException(status_code=422, detail="Give the agent a name, role and department")
+    existing = db.scalar(
+        select(Agent).where(Agent.workspace_id == workspace.id, Agent.name == name)
+    )
+    if existing is not None:
+        raise HTTPException(status_code=409, detail="An agent with this name already exists")
+    agent = Agent(
+        workspace_id=workspace.id,
+        name=name,
+        role=role,
+        department=department,
+        kind=payload.kind,
+        state="idle",
+    )
+    db.add(agent)
+    db.add(
+        AuditLog(
+            workspace_id=workspace.id,
+            actor="Shashi",
+            action="agent_created",
+            detail=f"{name} joined as {role} ({department}).",
+            entity_type="agent",
+        )
+    )
+    db.commit()
+    db.refresh(agent)
+    return agent
