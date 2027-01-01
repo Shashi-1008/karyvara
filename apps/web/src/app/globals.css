@@ -1,26 +1,56 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/* Karyvara design tokens — calm command deck.
+   Colour semantics: teal = live work, amber = decision/blocker,
+   green = verified, rose = risk. Nothing else gets colour. */
+@theme {
+  --color-ink-950: #06090d;
+  --color-ink-900: #0a0f14;
+  --color-ink-800: #101820;
+  --color-ink-700: #18222c;
+  --color-line: #1e2a35;
+  --color-paper: #f4f1ea;
+  --color-muted: #93a3b1;
+  --color-faint: #5d6f7e;
+  --color-live: #2dd4bf;
+  --color-decision: #f5b544;
+  --color-verified: #4ade80;
+  --color-risk: #fb7185;
+
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+
+  --radius-panel: 20px;
+  --shadow-panel: 0 24px 60px rgb(0 0 0 / 0.45);
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  color-scheme: dark;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background:
+    radial-gradient(1100px 520px at 50% -10%, rgb(45 212 191 / 0.09), transparent 60%),
+    var(--color-ink-950);
+  color: var(--color-paper);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: rgb(45 212 191 / 0.35);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-live);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }
