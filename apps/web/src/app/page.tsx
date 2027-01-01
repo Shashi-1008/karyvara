@@ -1,8 +1,9 @@
+import { Suspense } from "react";
+import { connection } from "next/server";
 import { DecisionCard } from "@/components/decision-card";
 import { GlassPanel } from "@/components/glass-panel";
 import { IntentBar } from "@/components/intent-bar";
 import { PresenceOrb } from "@/components/presence-orb";
-import { connection } from "next/server";
 import { getAgents, getBrief } from "@/lib/api";
 
 function initials(name: string): string {
@@ -14,34 +15,18 @@ function initials(name: string): string {
     .join("");
 }
 
-export default async function Home() {
+async function CompanySection() {
   await connection();
   const [agents, brief] = await Promise.all([getAgents(), getBrief()]);
-  const team = agents ?? [];
   const apiOnline = agents !== null && brief !== null;
 
   return (
-    <main className="mx-auto flex min-h-screen w-full max-w-5xl flex-col gap-8 px-6 py-14">
-      <header className="text-center">
-        <p className="text-xs font-semibold tracking-[0.35em] text-live uppercase">
-          Karyvara by TAG
-        </p>
-        <h1 className="mt-4 text-5xl font-semibold tracking-tight text-paper sm:text-6xl">
-          One head. Many minds.
-        </h1>
-        <p className="mx-auto mt-4 max-w-xl text-base leading-7 text-muted">
-          Your AI company team, under your command. Scope document in,
-          approved final product out.
-        </p>
-        <p className="mt-4 text-sm text-faint">
-          {apiOnline
-            ? `${brief.workspace} workspace · ${brief.agents_total} agents · ${brief.agents_live} live · ${brief.approvals_pending} decisions waiting`
-            : "API offline — start it with: cd apps/api && uv run uvicorn app.main:app --port 8000"}
-        </p>
-      </header>
-
-      <IntentBar />
-
+    <>
+      <p className="text-center text-sm text-faint">
+        {apiOnline
+          ? `${brief.workspace} workspace · ${brief.agents_total} agents · ${brief.agents_live} live · ${brief.approvals_pending} decisions waiting`
+          : "API offline — start it with: cd apps/api && uv run uvicorn app.main:app --port 8000"}
+      </p>
       <GlassPanel className="p-6">
         <h2 className="text-xs font-semibold tracking-[0.3em] text-muted uppercase">
           The company
@@ -55,7 +40,7 @@ export default async function Home() {
                 <p className="text-xs text-faint">Head</p>
               </div>
             </li>
-            {team.map((agent) => (
+            {agents.map((agent) => (
               <li key={agent.id} className="flex items-center gap-3">
                 <PresenceOrb
                   initials={initials(agent.name)}
@@ -76,6 +61,37 @@ export default async function Home() {
           </p>
         )}
       </GlassPanel>
+    </>
+  );
+}
+
+export default function Home() {
+  return (
+    <main className="mx-auto flex min-h-screen w-full max-w-5xl flex-col gap-8 px-6 py-14">
+      <header className="text-center">
+        <p className="text-xs font-semibold tracking-[0.35em] text-live uppercase">
+          Karyvara by TAG
+        </p>
+        <h1 className="mt-4 text-5xl font-semibold tracking-tight text-paper sm:text-6xl">
+          One head. Many minds.
+        </h1>
+        <p className="mx-auto mt-4 max-w-xl text-base leading-7 text-muted">
+          Your AI company team, under your command. Scope document in,
+          approved final product out.
+        </p>
+      </header>
+
+      <IntentBar />
+
+      <Suspense
+        fallback={
+          <GlassPanel className="p-6">
+            <p className="text-sm text-muted">Waking the company…</p>
+          </GlassPanel>
+        }
+      >
+        <CompanySection />
+      </Suspense>
 
       <DecisionCard
         title="Example decision: approve the Sprint 1 plan"
