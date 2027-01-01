@@ -61,3 +61,34 @@ export type Approval = {
 export function getApprovals(): Promise<Approval[] | null> {
   return getJson<Approval[]>("/approvals");
 }
+
+export type ProjectTask = {
+  id: string;
+  title: string;
+  description: string;
+  phase: string;
+  status: string;
+  definition_of_done: string;
+  position: number;
+  assignee_agent_id: string | null;
+};
+
+export type Project = {
+  id: string;
+  name: string;
+  client_name: string | null;
+  status: string;
+  budget_limit_usd: number;
+  budget_spent_usd: number;
+  created_at: string;
+};
+
+export type ProjectDetail = Project & { tasks: ProjectTask[] };
+
+export function getProjects(): Promise<Project[] | null> {
+  return getJson<Project[]>("/projects");
+}
+
+export function getProject(id: string): Promise<ProjectDetail | null> {
+  return getJson<ProjectDetail>(`/projects/${id}`);
+}

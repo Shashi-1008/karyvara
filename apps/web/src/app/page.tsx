@@ -5,7 +5,13 @@ import { GlassPanel } from "@/components/glass-panel";
 import { IntentBar } from "@/components/intent-bar";
 import { ScopeIntake } from "@/components/scope-intake";
 import { PresenceOrb } from "@/components/presence-orb";
-import { getAgents, getApprovals, getBrief } from "@/lib/api";
+import {
+  getAgents,
+  getApprovals,
+  getBrief,
+  getProject,
+  getProjects,
+} from "@/lib/api";
 
 function initials(name: string): string {
   return name
@@ -63,6 +69,42 @@ async function CompanySection() {
         )}
       </GlassPanel>
     </>
+  );
+}
+
+async function ProjectsSection() {
+  await connection();
+  const projects = await getProjects();
+  if (!projects || projects.length === 0) return null;
+  const details = await Promise.all(projects.map((project) => getProject(project.id)));
+  return (
+    <div className="flex flex-col gap-6">
+      {details.map((project) =>
+        project ? (
+          <GlassPanel key={project.id} className="p-6">
+            <p className="text-xs font-semibold tracking-[0.3em] text-live uppercase">
+              Project · {project.status.replaceAll("_", " ")}
+            </p>
+            <h2 className="mt-3 text-xl font-semibold text-paper">{project.name}</h2>
+            {project.client_name ? (
+              <p className="mt-1 text-sm text-muted">{project.client_name}</p>
+            ) : null}
+            <ol className="mt-5 flex flex-col gap-3">
+              {project.tasks.map((task) => (
+                <li key={task.id} className="flex items-baseline gap-4 text-sm">
+                  <span className="w-6 shrink-0 text-faint tabular-nums">{task.position}</span>
+                  <span className="w-24 shrink-0 text-xs tracking-widest text-muted uppercase">
+                    {task.phase}
+                  </span>
+                  <span className="text-paper">{task.title}</span>
+                  <span className="ml-auto shrink-0 text-xs text-faint">{task.status}</span>
+                </li>
+              ))}
+            </ol>
+          </GlassPanel>
+        ) : null,
+      )}
+    </div>
   );
 }
 
@@ -129,6 +171,9 @@ export default function Home() {
       </Suspense>
 
       <ScopeIntake />
+      <Suspense fallback={null}>
+        <ProjectsSection />
+      </Suspense>
       <Suspense
         fallback={
           <GlassPanel className="p-6">
