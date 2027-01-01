@@ -123,3 +123,9 @@ class IntentIn(BaseModel):
 
 class IntentOut(BaseModel):
     answer: str
+
+
+class BrainItemIn(BaseModel):
+    title: str
+    body: str
+    visibility: str = "shared"

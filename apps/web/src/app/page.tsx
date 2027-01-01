@@ -5,6 +5,7 @@ import { GlassPanel } from "@/components/glass-panel";
 import { IntentBar } from "@/components/intent-bar";
 import { ScopeIntake } from "@/components/scope-intake";
 import { TaskActions } from "@/components/task-actions";
+import { BrainAdd } from "@/components/brain-add";
 import { PresenceOrb } from "@/components/presence-orb";
 import {
   getAgents,
@@ -168,6 +169,7 @@ async function BrainSection() {
           </div>
         ))}
       </div>
+      <BrainAdd />
     </GlassPanel>
   );
 }
