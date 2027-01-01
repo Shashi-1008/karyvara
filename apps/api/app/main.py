@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 from app.db import get_db
 from app.models import Agent, Approval, AuditLog, BrainItem, Project, Task, Workspace
 from app.orchestrator import build_plan
-from app.schemas import AgentOut, ApprovalOut, AuditLogOut, BrainItemOut, BriefOut, DecisionIn, IntakeOut, IntentIn, IntentOut, ProjectDetailOut, ProjectIntakeIn, ProjectOut, TaskOut
+from app.schemas import AgentOut, ApprovalOut, AuditLogOut, BrainItemIn, BrainItemOut, BriefOut, DecisionIn, IntakeOut, IntentIn, IntentOut, ProjectDetailOut, ProjectIntakeIn, ProjectOut, TaskOut
 
 app = FastAPI(title="Karyvara API", version="0.1.0")
 
@@ -328,3 +328,32 @@ def intent(payload: IntentIn, db: Session = Depends(get_db)) -> IntentOut:
     return IntentOut(
         answer=f"Status: {done} task(s) done, {active} in progress, {pending_count} decision(s) waiting for you."
     )
+
+
+@app.post("/brain", response_model=BrainItemOut, status_code=201)
+def add_brain_item(payload: BrainItemIn, db: Session = Depends(get_db)) -> BrainItem:
+    workspace = tag_workspace(db)
+    if payload.visibility not in {"shared", "department", "private"}:
+        raise HTTPException(status_code=422, detail="visibility must be shared, department or private")
+    if len(payload.title.strip()) < 3 or len(payload.body.strip()) < 10:
+        raise HTTPException(status_code=422, detail="Give the rule a title and a clear body")
+    item = BrainItem(
+        workspace_id=workspace.id,
+        title=payload.title.strip(),
+        body=payload.body.strip(),
+        kind="rule",
+        visibility=payload.visibility,
+    )
+    db.add(item)
+    db.add(
+        AuditLog(
+            workspace_id=workspace.id,
+            actor="Shashi",
+            action="brain_rule_added",
+            detail=item.title,
+            entity_type="brain_item",
+        )
+    )
+    db.commit()
+    db.refresh(item)
+    return item
