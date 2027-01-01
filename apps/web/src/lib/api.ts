@@ -23,6 +23,8 @@ export type Brief = {
   approvals_pending: number;
   projects_active: number;
   tasks_blocked: number;
+  tasks_in_progress: number;
+  tasks_done: number;
 };
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8000";

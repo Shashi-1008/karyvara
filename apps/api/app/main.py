@@ -74,6 +74,20 @@ def decide_approval(approval_id: uuid.UUID, payload: DecisionIn, db: Session = D
         raise HTTPException(status_code=409, detail="Approval already decided")
     approval.status = payload.decision
     approval.decided_at = datetime.now(timezone.utc)
+    if approval.project_id is not None:
+        project = db.get(Project, approval.project_id)
+        if project is not None:
+            if payload.decision == "approved":
+                project.status = "in_progress"
+                first_task = db.scalar(
+                    select(Task)
+                    .where(Task.project_id == project.id)
+                    .order_by(Task.position)
+                )
+                if first_task is not None and first_task.status == "todo":
+                    first_task.status = "in_progress"
+            else:
+                project.status = "plan_rejected"
     db.add(AuditLog(workspace_id=approval.workspace_id, actor="Shashi", action=f"approval_{payload.decision}", detail=approval.title, entity_type="approval", entity_id=str(approval.id)))
     db.commit()
     db.refresh(approval)
@@ -88,7 +102,9 @@ def brief(db: Session = Depends(get_db)) -> BriefOut:
     approvals_pending = db.scalar(select(func.count()).select_from(Approval).where(Approval.workspace_id == workspace.id, Approval.status == "pending")) or 0
     projects_active = db.scalar(select(func.count()).select_from(Project).where(Project.workspace_id == workspace.id, Project.status != "done")) or 0
     tasks_blocked = db.scalar(select(func.count()).select_from(Task).join(Project).where(Project.workspace_id == workspace.id, Task.status == "blocked")) or 0
-    return BriefOut(workspace=workspace.name, agents_total=agents_total, agents_live=agents_live, approvals_pending=approvals_pending, projects_active=projects_active, tasks_blocked=tasks_blocked)
+    tasks_in_progress = db.scalar(select(func.count()).select_from(Task).join(Project).where(Project.workspace_id == workspace.id, Task.status == "in_progress")) or 0
+    tasks_done = db.scalar(select(func.count()).select_from(Task).join(Project).where(Project.workspace_id == workspace.id, Task.status == "done")) or 0
+    return BriefOut(workspace=workspace.name, agents_total=agents_total, agents_live=agents_live, approvals_pending=approvals_pending, projects_active=projects_active, tasks_blocked=tasks_blocked, tasks_in_progress=tasks_in_progress, tasks_done=tasks_done)
 
 
 @app.post("/projects/intake", response_model=IntakeOut, status_code=201)
