@@ -1,69 +1,77 @@
-import Image from "next/image";
+import { DecisionCard } from "@/components/decision-card";
+import { GlassPanel } from "@/components/glass-panel";
+import { IntentBar } from "@/components/intent-bar";
+import { PresenceOrb, type AgentState } from "@/components/presence-orb";
+
+const team: { name: string; role: string; initials: string; state: AgentState }[] = [
+  { name: "Shashi", role: "Head", initials: "SH", state: "live" },
+  { name: "Nishu", role: "Chief of Staff", initials: "NI", state: "live" },
+  { name: "Sales", role: "Business Development", initials: "BD", state: "idle" },
+  { name: "Product", role: "Business Analyst", initials: "PA", state: "idle" },
+  { name: "Architect", role: "Solution Architect", initials: "SA", state: "idle" },
+  { name: "Design", role: "UI/UX Designer", initials: "UX", state: "idle" },
+  { name: "Frontend", role: "Frontend Developer", initials: "FE", state: "idle" },
+  { name: "Backend", role: "Backend Developer", initials: "BE", state: "idle" },
+  { name: "AI/ML", role: "AI/ML Engineer", initials: "AI", state: "idle" },
+  { name: "QA", role: "QA / Tester", initials: "QA", state: "verified" },
+  { name: "DevOps", role: "DevOps", initials: "DO", state: "idle" },
+  { name: "Security", role: "Security Reviewer", initials: "SE", state: "idle" },
+];
 
 export default function Home() {
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+    <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-10 px-6 py-14">
+      <header className="text-center">
+        <p className="text-xs font-semibold tracking-[0.3em] text-live uppercase">
+          Karyvara by TAG
+        </p>
+        <h1 className="mt-3 text-5xl font-semibold tracking-tight text-paper">
+          One head. Many minds.
+        </h1>
+        <p className="mx-auto mt-4 max-w-xl text-base leading-7 text-muted">
+          Your AI company team, under your command. Scope document in,
+          approved final product out.
+        </p>
+      </header>
+
+      <IntentBar />
+
+      <GlassPanel className="p-6">
+        <h2 className="text-sm font-semibold tracking-[0.18em] text-muted uppercase">
+          The company
+        </h2>
+        <ul className="mt-5 grid grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-4">
+          {team.map((member) => (
+            <li key={member.name} className="flex items-center gap-3">
+              <PresenceOrb
+                initials={member.initials}
+                state={member.state}
+                label={member.name + ", " + member.role}
+              />
+              <span>
+                <span className="block text-sm font-medium text-paper">
+                  {member.name}
+                </span>
+                <span className="block text-xs text-faint">{member.role}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      </GlassPanel>
+
+      <DecisionCard
+        title="Example decision: approve the Sprint 1 plan"
+        why="This is a labelled example card showing how approvals will work. Real decisions will arrive here with evidence from your agents."
+        cost="$0"
+        risk="Low"
+        confidence={92}
+        recommendation="Nishu recommends approving — design system first, then data model."
+      />
+
+      <footer className="pb-4 text-center text-xs text-faint">
+        Sprint 1 in progress. Agents do not yet execute real work; every
+        external action will need the Head&apos;s approval.
+      </footer>
+    </main>
   );
 }
