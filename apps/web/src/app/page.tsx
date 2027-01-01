@@ -3,6 +3,7 @@ import { connection } from "next/server";
 import { DecisionCard } from "@/components/decision-card";
 import { GlassPanel } from "@/components/glass-panel";
 import { IntentBar } from "@/components/intent-bar";
+import { ScopeIntake } from "@/components/scope-intake";
 import { PresenceOrb } from "@/components/presence-orb";
 import { getAgents, getApprovals, getBrief } from "@/lib/api";
 
@@ -127,6 +128,7 @@ export default function Home() {
         <CompanySection />
       </Suspense>
 
+      <ScopeIntake />
       <Suspense
         fallback={
           <GlassPanel className="p-6">
