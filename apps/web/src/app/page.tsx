@@ -8,6 +8,8 @@ import { PresenceOrb } from "@/components/presence-orb";
 import {
   getAgents,
   getApprovals,
+  getAudit,
+  getBrain,
   getBrief,
   getProject,
   getProjects,
@@ -108,6 +110,59 @@ async function ProjectsSection() {
   );
 }
 
+async function BrainSection() {
+  await connection();
+  const brain = await getBrain();
+  if (!brain || brain.length === 0) return null;
+  return (
+    <GlassPanel className="p-6">
+      <p className="text-xs font-semibold tracking-[0.3em] text-live uppercase">
+        The Brain
+      </p>
+      <h2 className="mt-3 text-xl font-semibold text-paper">Company memory</h2>
+      <div className="mt-5 flex flex-col gap-5">
+        {brain.map((item) => (
+          <div key={item.id}>
+            <div className="flex flex-wrap items-baseline gap-3">
+              <h3 className="font-medium text-paper">{item.title}</h3>
+              <span className="text-xs tracking-widest text-faint uppercase">
+                {item.visibility}
+                {item.department ? ` · ${item.department}` : ""}
+              </span>
+            </div>
+            <p className="mt-1 text-sm leading-6 text-muted">{item.body}</p>
+          </div>
+        ))}
+      </div>
+    </GlassPanel>
+  );
+}
+
+async function AuditSection() {
+  await connection();
+  const audit = await getAudit();
+  if (!audit || audit.length === 0) return null;
+  return (
+    <GlassPanel className="p-6">
+      <p className="text-xs font-semibold tracking-[0.3em] text-live uppercase">
+        Audit log
+      </p>
+      <h2 className="mt-3 text-xl font-semibold text-paper">Everything, recorded</h2>
+      <ol className="mt-5 flex flex-col gap-3">
+        {audit.map((entry) => (
+          <li key={entry.id} className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm">
+            <span className="font-medium text-paper">{entry.actor}</span>
+            <span className="text-xs tracking-widest text-muted uppercase">
+              {entry.action.replaceAll("_", " ")}
+            </span>
+            <span className="text-muted">{entry.detail}</span>
+          </li>
+        ))}
+      </ol>
+    </GlassPanel>
+  );
+}
+
 async function DecisionsSection() {
   await connection();
   const approvals = await getApprovals();
@@ -173,6 +228,12 @@ export default function Home() {
       <ScopeIntake />
       <Suspense fallback={null}>
         <ProjectsSection />
+      </Suspense>
+      <Suspense fallback={null}>
+        <BrainSection />
+      </Suspense>
+      <Suspense fallback={null}>
+        <AuditSection />
       </Suspense>
       <Suspense
         fallback={

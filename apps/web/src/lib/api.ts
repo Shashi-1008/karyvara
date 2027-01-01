@@ -92,3 +92,30 @@ export function getProjects(): Promise<Project[] | null> {
 export function getProject(id: string): Promise<ProjectDetail | null> {
   return getJson<ProjectDetail>(`/projects/${id}`);
 }
+
+export type BrainItem = {
+  id: string;
+  title: string;
+  body: string;
+  kind: string;
+  visibility: string;
+  department: string | null;
+  created_at: string;
+};
+
+export type AuditEntry = {
+  id: string;
+  actor: string;
+  action: string;
+  detail: string;
+  entity_type: string | null;
+  created_at: string;
+};
+
+export function getBrain(): Promise<BrainItem[] | null> {
+  return getJson<BrainItem[]>("/brain");
+}
+
+export function getAudit(): Promise<AuditEntry[] | null> {
+  return getJson<AuditEntry[]>("/audit");
+}
