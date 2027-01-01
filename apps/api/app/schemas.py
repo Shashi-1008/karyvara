@@ -115,3 +115,11 @@ class AuditLogOut(BaseModel):
     detail: str
     entity_type: str | None
     created_at: datetime
+
+
+class IntentIn(BaseModel):
+    text: str
+
+
+class IntentOut(BaseModel):
+    answer: str

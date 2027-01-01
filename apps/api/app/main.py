@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 from app.db import get_db
 from app.models import Agent, Approval, AuditLog, BrainItem, Project, Task, Workspace
 from app.orchestrator import build_plan
-from app.schemas import AgentOut, ApprovalOut, AuditLogOut, BrainItemOut, BriefOut, DecisionIn, IntakeOut, ProjectDetailOut, ProjectIntakeIn, ProjectOut, TaskOut
+from app.schemas import AgentOut, ApprovalOut, AuditLogOut, BrainItemOut, BriefOut, DecisionIn, IntakeOut, IntentIn, IntentOut, ProjectDetailOut, ProjectIntakeIn, ProjectOut, TaskOut
 
 app = FastAPI(title="Karyvara API", version="0.1.0")
 
@@ -253,3 +253,78 @@ def complete_task(task_id: uuid.UUID, db: Session = Depends(get_db)) -> Task:
     db.commit()
     db.refresh(task)
     return task
+
+
+@app.post("/intent", response_model=IntentOut)
+def intent(payload: IntentIn, db: Session = Depends(get_db)) -> IntentOut:
+    """Answer the Head's plain-words questions from live company data.
+
+    Rule-based v1: deterministic and honest. An LLM can replace the
+    matching later behind this same endpoint.
+    """
+    workspace = tag_workspace(db)
+    text = payload.text.strip().lower()
+    if not text:
+        return IntentOut(answer="Ask me: status, who is blocked, what needs me, or projects.")
+    if "blocked" in text:
+        blocked = list(
+            db.scalars(
+                select(Task)
+                .join(Project)
+                .where(Project.workspace_id == workspace.id, Task.status == "blocked")
+            )
+        )
+        if not blocked:
+            return IntentOut(answer="Nobody is blocked. All clear, Shashi.")
+        titles = ", ".join(task.title for task in blocked)
+        return IntentOut(answer=f"{len(blocked)} blocked task(s): {titles}.")
+    if "need" in text or "decision" in text or "approve" in text or "approval" in text:
+        pending = list(
+            db.scalars(
+                select(Approval).where(
+                    Approval.workspace_id == workspace.id,
+                    Approval.status == "pending",
+                )
+            )
+        )
+        if not pending:
+            return IntentOut(answer="Nothing needs you right now. No decisions waiting.")
+        titles = "; ".join(approval.title for approval in pending)
+        return IntentOut(answer=f"{len(pending)} decision(s) need you: {titles}.")
+    if "project" in text:
+        projects = list(
+            db.scalars(
+                select(Project)
+                .where(Project.workspace_id == workspace.id)
+                .order_by(Project.created_at.desc())
+            )
+        )
+        if not projects:
+            return IntentOut(answer="No projects yet. Hand me a scope below.")
+        lines = ", ".join(
+            f"{project.name} ({project.status.replace('_', ' ')})" for project in projects
+        )
+        return IntentOut(answer=f"Projects: {lines}.")
+    if "brain" in text or "rule" in text:
+        rules = list(
+            db.scalars(
+                select(BrainItem).where(BrainItem.workspace_id == workspace.id)
+            )
+        )
+        titles = ", ".join(rule.title for rule in rules)
+        return IntentOut(answer=f"The Brain holds {len(rules)} rule(s): {titles}.")
+    if "agent" in text or "team" in text or "company" in text:
+        agents = list(
+            db.scalars(select(Agent).where(Agent.workspace_id == workspace.id))
+        )
+        live = [agent.name for agent in agents if agent.state == "live"]
+        return IntentOut(
+            answer=f"{len(agents)} agents in {workspace.name}. Live now: {', '.join(live) if live else 'none'}."
+        )
+    # Default: status summary
+    done = db.scalar(select(func.count()).select_from(Task).join(Project).where(Project.workspace_id == workspace.id, Task.status == "done")) or 0
+    active = db.scalar(select(func.count()).select_from(Task).join(Project).where(Project.workspace_id == workspace.id, Task.status == "in_progress")) or 0
+    pending_count = db.scalar(select(func.count()).select_from(Approval).where(Approval.workspace_id == workspace.id, Approval.status == "pending")) or 0
+    return IntentOut(
+        answer=f"Status: {done} task(s) done, {active} in progress, {pending_count} decision(s) waiting for you."
+    )
