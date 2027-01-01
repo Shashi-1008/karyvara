@@ -50,14 +50,34 @@ Copy `.env.example` to `.env` for local configuration. Never commit `.env`.
 
 ## Status
 
-Sprint 1 in progress (January 2027). Monorepo scaffold verified: web builds,
-API health endpoint live, PostgreSQL connected. Next: design system, data
-model, auth/workspace, constellation organisation view, Brain, scope intake,
-orchestrator, task board, approval queue, morning brief and handover.
+Sprint 1 in progress (January 2027). Day 1 (1 January 2027) shipped through
+14 merged pull requests, each gated by CI (web lint + build, API tests):
+
+- Design system: colour-semantic tokens (teal live, amber decision, green
+  verified, rose risk), glass panels, presence orbs, decision cards, intent bar
+- Multi-workspace PostgreSQL data model (10 tables) with seeded company:
+  Head, AI Chief of Staff and specialist agents
+- Live command deck reading agents, brief, projects, Brain, audit log and
+  decisions from the API — no fake data, honest offline fallback
+- Scope intake: paste a scope document, the orchestrator creates a phased
+  9-task plan (discovery, design, build, independent QA + security verify,
+  handover) assigned by role
+- Approval gates: plan approval starts work, final task queues handover
+  approval, approving handover marks the project done
+- Task board with mark-done flow, morning brief (done / in progress /
+  blocked / needs you), Brain rules with visibility, audit log
+- Intent bar answers plain-words questions from live company data
+  (status, blocked, decisions, projects, Brain, team)
+- Hire agents and teach the Brain new rules from the deck
+
+Verified end to end on Day 1: scope in, plan approved, all tasks completed,
+handover approved, project done.
 
 This is an orchestration platform under active development. Agents do not yet
-execute real code or contact real clients; those integrations are planned
-behind approval gates and sandboxing.
+execute real code or contact real clients; planning and intent answers are
+deterministic rule-based v1, with LLM execution planned behind the same
+interfaces, approval gates and sandboxing. Next: auth, migrations,
+constellation view, budget display, evaluation scorecard, public demo.
 
 ## Architecture
 
