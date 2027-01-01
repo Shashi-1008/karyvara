@@ -15,7 +15,8 @@ from sqlalchemy.orm import Session
 
 from app.db import get_db
 from app.models import Agent, Approval, AuditLog, BrainItem, Project, Task, Workspace
-from app.schemas import AgentOut, ApprovalOut, BrainItemOut, BriefOut, DecisionIn
+from app.orchestrator import build_plan
+from app.schemas import AgentOut, ApprovalOut, BrainItemOut, BriefOut, DecisionIn, IntakeOut, ProjectIntakeIn, ProjectOut, TaskOut
 
 app = FastAPI(title="Karyvara API", version="0.1.0")
 
@@ -88,3 +89,67 @@ def brief(db: Session = Depends(get_db)) -> BriefOut:
     projects_active = db.scalar(select(func.count()).select_from(Project).where(Project.workspace_id == workspace.id, Project.status != "done")) or 0
     tasks_blocked = db.scalar(select(func.count()).select_from(Task).join(Project).where(Project.workspace_id == workspace.id, Task.status == "blocked")) or 0
     return BriefOut(workspace=workspace.name, agents_total=agents_total, agents_live=agents_live, approvals_pending=approvals_pending, projects_active=projects_active, tasks_blocked=tasks_blocked)
+
+
+@app.post("/projects/intake", response_model=IntakeOut, status_code=201)
+def project_intake(payload: ProjectIntakeIn, db: Session = Depends(get_db)) -> IntakeOut:
+    workspace = tag_workspace(db)
+    try:
+        plan = build_plan(payload.scope_text)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    agents_by_role = {
+        agent.role: agent
+        for agent in db.scalars(select(Agent).where(Agent.workspace_id == workspace.id))
+    }
+    project = Project(
+        workspace_id=workspace.id,
+        name=payload.name,
+        client_name=payload.client_name,
+        scope_text=payload.scope_text,
+        status="awaiting_approval",
+        budget_limit_usd=payload.budget_limit_usd,
+    )
+    db.add(project)
+    db.flush()
+    tasks: list[Task] = []
+    for position, planned in enumerate(plan, start=1):
+        assignee = agents_by_role.get(planned.assignee_role)
+        task = Task(
+            project_id=project.id,
+            assignee_agent_id=assignee.id if assignee else None,
+            title=planned.title,
+            description=planned.description,
+            phase=planned.phase,
+            status="todo",
+            definition_of_done=planned.definition_of_done,
+            position=position,
+        )
+        db.add(task)
+        tasks.append(task)
+    approval = Approval(
+        workspace_id=workspace.id,
+        project_id=project.id,
+        kind="plan_approval",
+        title=f"Approve delivery plan: {payload.name}",
+        why=f"Nishu created a {len(tasks)}-task phased plan from the scope. No external work starts until you approve.",
+        cost_usd=0.0,
+        risk="low",
+        confidence=85,
+        recommendation="Nishu recommends approving the plan, then agents start with discovery.",
+        status="pending",
+    )
+    db.add(approval)
+    db.add(AuditLog(workspace_id=workspace.id, actor="Nishu", action="project_intake", detail=f"{payload.name}: {len(tasks)} tasks planned, approval queued.", entity_type="project", entity_id=str(project.id)))
+    db.commit()
+    db.refresh(project)
+    db.refresh(approval)
+    for task in tasks:
+        db.refresh(task)
+    return IntakeOut(project=ProjectOut.model_validate(project), tasks=[TaskOut.model_validate(task) for task in tasks], approval=ApprovalOut.model_validate(approval))
+
+
+@app.get("/projects", response_model=list[ProjectOut])
+def list_projects(db: Session = Depends(get_db)) -> list[Project]:
+    workspace = tag_workspace(db)
+    return list(db.scalars(select(Project).where(Project.workspace_id == workspace.id).order_by(Project.created_at.desc())))

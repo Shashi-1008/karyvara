@@ -60,3 +60,41 @@ class BriefOut(BaseModel):
     approvals_pending: int
     projects_active: int
     tasks_blocked: int
+
+
+class ProjectIntakeIn(BaseModel):
+    name: str
+    client_name: str | None = None
+    scope_text: str
+    budget_limit_usd: float = 500.0
+
+
+class TaskOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    title: str
+    description: str
+    phase: str
+    status: str
+    definition_of_done: str
+    position: int
+    assignee_agent_id: uuid.UUID | None
+
+
+class ProjectOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    name: str
+    client_name: str | None
+    status: str
+    budget_limit_usd: float
+    budget_spent_usd: float
+    created_at: datetime
+
+
+class IntakeOut(BaseModel):
+    project: ProjectOut
+    tasks: list[TaskOut]
+    approval: ApprovalOut
