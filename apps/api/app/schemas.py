@@ -60,6 +60,8 @@ class BriefOut(BaseModel):
     approvals_pending: int
     projects_active: int
     tasks_blocked: int
+    tasks_in_progress: int
+    tasks_done: int
 
 
 class ProjectIntakeIn(BaseModel):

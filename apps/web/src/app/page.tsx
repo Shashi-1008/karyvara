@@ -110,6 +110,33 @@ async function ProjectsSection() {
   );
 }
 
+async function BriefSection() {
+  await connection();
+  const brief = await getBrief();
+  if (!brief) return null;
+  const stats = [
+    { label: "Done", value: brief.tasks_done },
+    { label: "In progress", value: brief.tasks_in_progress },
+    { label: "Blocked", value: brief.tasks_blocked },
+    { label: "Needs you", value: brief.approvals_pending },
+  ];
+  return (
+    <GlassPanel className="p-6">
+      <p className="text-xs font-semibold tracking-[0.3em] text-live uppercase">
+        Morning brief
+      </p>
+      <div className="mt-5 grid grid-cols-2 gap-6 sm:grid-cols-4">
+        {stats.map((stat) => (
+          <div key={stat.label}>
+            <p className="text-3xl font-semibold text-paper tabular-nums">{stat.value}</p>
+            <p className="mt-1 text-xs tracking-widest text-muted uppercase">{stat.label}</p>
+          </div>
+        ))}
+      </div>
+    </GlassPanel>
+  );
+}
+
 async function BrainSection() {
   await connection();
   const brain = await getBrain();
@@ -225,6 +252,9 @@ export default function Home() {
         <CompanySection />
       </Suspense>
 
+      <Suspense fallback={null}>
+        <BriefSection />
+      </Suspense>
       <ScopeIntake />
       <Suspense fallback={null}>
         <ProjectsSection />
