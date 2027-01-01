@@ -77,7 +77,9 @@ def decide_approval(approval_id: uuid.UUID, payload: DecisionIn, db: Session = D
     if approval.project_id is not None:
         project = db.get(Project, approval.project_id)
         if project is not None:
-            if payload.decision == "approved":
+            if payload.decision == "approved" and approval.kind == "handover_approval":
+                project.status = "done"
+            elif payload.decision == "approved":
                 project.status = "in_progress"
                 first_task = db.scalar(
                     select(Task)
@@ -199,3 +201,55 @@ def list_audit(db: Session = Depends(get_db)) -> list[AuditLog]:
             .limit(20)
         )
     )
+
+
+@app.post("/tasks/{task_id}/complete", response_model=TaskOut)
+def complete_task(task_id: uuid.UUID, db: Session = Depends(get_db)) -> Task:
+    workspace = tag_workspace(db)
+    task = db.get(Task, task_id)
+    if task is None:
+        raise HTTPException(status_code=404, detail="Task not found")
+    project = db.get(Project, task.project_id)
+    if project is None or project.workspace_id != workspace.id:
+        raise HTTPException(status_code=404, detail="Task not found")
+    if task.status != "in_progress":
+        raise HTTPException(status_code=409, detail="Only an in-progress task can be completed")
+    task.status = "done"
+    next_task = db.scalar(
+        select(Task)
+        .where(Task.project_id == project.id, Task.position > task.position)
+        .order_by(Task.position)
+    )
+    if next_task is not None:
+        next_task.status = "in_progress"
+        detail = f"{project.name}: '{task.title}' done, '{next_task.title}' started."
+    else:
+        project.status = "ready_for_handover"
+        db.add(
+            Approval(
+                workspace_id=workspace.id,
+                project_id=project.id,
+                kind="handover_approval",
+                title=f"Approve handover: {project.name}",
+                why="All planned tasks are done, including independent QA and security review. Final delivery needs the Head's approval.",
+                cost_usd=0.0,
+                risk="low",
+                confidence=90,
+                recommendation="Nishu recommends approving handover, then the project is marked done.",
+                status="pending",
+            )
+        )
+        detail = f"{project.name}: all tasks done, handover approval queued."
+    db.add(
+        AuditLog(
+            workspace_id=workspace.id,
+            actor="Nishu",
+            action="task_completed",
+            detail=detail,
+            entity_type="task",
+            entity_id=str(task.id),
+        )
+    )
+    db.commit()
+    db.refresh(task)
+    return task
