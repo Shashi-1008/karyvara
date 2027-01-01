@@ -4,7 +4,7 @@ import { DecisionCard } from "@/components/decision-card";
 import { GlassPanel } from "@/components/glass-panel";
 import { IntentBar } from "@/components/intent-bar";
 import { PresenceOrb } from "@/components/presence-orb";
-import { getAgents, getBrief } from "@/lib/api";
+import { getAgents, getApprovals, getBrief } from "@/lib/api";
 
 function initials(name: string): string {
   return name
@@ -65,6 +65,40 @@ async function CompanySection() {
   );
 }
 
+async function DecisionsSection() {
+  await connection();
+  const approvals = await getApprovals();
+  const pending = (approvals ?? []).filter((a) => a.status === "pending");
+  if (pending.length === 0) {
+    return (
+      <DecisionCard
+        title="Example decision: approve the Sprint 1 plan"
+        why="No real decisions are waiting. This labelled example shows how approvals work when Nishu queues one."
+        cost="$0"
+        risk="Low"
+        confidence={92}
+        recommendation="Nishu recommends approving — design system first, then data model."
+      />
+    );
+  }
+  return (
+    <div className="flex flex-col gap-6">
+      {pending.map((approval) => (
+        <DecisionCard
+          key={approval.id}
+          approvalId={approval.id}
+          title={approval.title}
+          why={approval.why}
+          cost={`$${approval.cost_usd.toFixed(0)}`}
+          risk={approval.risk}
+          confidence={approval.confidence}
+          recommendation={approval.recommendation}
+        />
+      ))}
+    </div>
+  );
+}
+
 export default function Home() {
   return (
     <main className="mx-auto flex min-h-screen w-full max-w-5xl flex-col gap-8 px-6 py-14">
@@ -93,14 +127,15 @@ export default function Home() {
         <CompanySection />
       </Suspense>
 
-      <DecisionCard
-        title="Example decision: approve the Sprint 1 plan"
-        why="This is a labelled example card showing how approvals will work. Real decisions will arrive here with evidence from your agents."
-        cost="$0"
-        risk="Low"
-        confidence={92}
-        recommendation="Nishu recommends approving — design system first, then data model."
-      />
+      <Suspense
+        fallback={
+          <GlassPanel className="p-6">
+            <p className="text-sm text-muted">Checking decisions…</p>
+          </GlassPanel>
+        }
+      >
+        <DecisionsSection />
+      </Suspense>
 
       <footer className="pb-4 text-center text-xs text-faint">
         Sprint 1 in progress. Agents do not yet execute real work; every
