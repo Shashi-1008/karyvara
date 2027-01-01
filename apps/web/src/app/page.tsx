@@ -4,6 +4,7 @@ import { DecisionCard } from "@/components/decision-card";
 import { GlassPanel } from "@/components/glass-panel";
 import { IntentBar } from "@/components/intent-bar";
 import { ScopeIntake } from "@/components/scope-intake";
+import { TaskActions } from "@/components/task-actions";
 import { PresenceOrb } from "@/components/presence-orb";
 import {
   getAgents,
@@ -99,7 +100,13 @@ async function ProjectsSection() {
                     {task.phase}
                   </span>
                   <span className="text-paper">{task.title}</span>
-                  <span className="ml-auto shrink-0 text-xs text-faint">{task.status}</span>
+                  {task.status === "in_progress" ? (
+                    <TaskActions taskId={task.id} />
+                  ) : (
+                    <span className="ml-auto shrink-0 text-xs text-faint">
+                      {task.status.replaceAll("_", " ")}
+                    </span>
+                  )}
                 </li>
               ))}
             </ol>
