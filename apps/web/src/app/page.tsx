@@ -81,6 +81,30 @@ async function CompanySection() {
   );
 }
 
+function BudgetBar({ spent, limit }: { spent: number; limit: number }) {
+  const percent = limit > 0 ? Math.min(100, Math.round((spent / limit) * 100)) : 0;
+  const remaining = Math.max(0, limit - spent);
+  const barClass = percent >= 90 ? "bg-risk" : percent >= 70 ? "bg-decision" : "bg-live";
+  const money = (value: number) => `$${value.toFixed(2)}`;
+  return (
+    <div className="mt-5 rounded-2xl border border-line bg-ink-950/50 p-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <p className="text-xs font-semibold tracking-[0.25em] text-muted uppercase">Budget guardrail</p>
+        <p className="text-sm text-paper tabular-nums">
+          {money(spent)} <span className="text-faint">of</span> {money(limit)}
+          <span className="ml-2 text-muted">{percent}% used</span>
+        </p>
+      </div>
+      <div className="mt-3 h-2 overflow-hidden rounded-full bg-ink-700" role="progressbar" aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100} aria-label="Budget used">
+        <div className={`h-full rounded-full transition-all ${barClass}`} style={{ width: `${percent}%` }} />
+      </div>
+      <p className="mt-2 text-xs text-muted">
+        {money(remaining)} remaining. Agent-run costs record here; spending past the limit needs your approval.
+      </p>
+    </div>
+  );
+}
+
 async function ProjectsSection() {
   await connection();
   const projects = await getProjects();
@@ -95,9 +119,10 @@ async function ProjectsSection() {
               Project · {project.status.replaceAll("_", " ")}
             </p>
             <h2 className="mt-3 text-xl font-semibold text-paper">{project.name}</h2>
-            {project.client_name ? (
+            {project.client_name && project.client_name !== project.name ? (
               <p className="mt-1 text-sm text-muted">{project.client_name}</p>
             ) : null}
+            <BudgetBar spent={project.budget_spent_usd} limit={project.budget_limit_usd} />
             <ol className="mt-5 flex flex-col gap-3">
               {project.tasks.map((task) => (
                 <li key={task.id} className="flex items-baseline gap-4 text-sm">
