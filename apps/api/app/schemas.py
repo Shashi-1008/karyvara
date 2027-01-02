@@ -169,3 +169,30 @@ class LeadOut(BaseModel):
 
 class TaskBlockIn(BaseModel):
     reason: str
+
+
+class RegisterIn(BaseModel):
+    name: str
+    email: str
+    password: str
+    workspace_name: str = "TAG"
+
+
+class LoginIn(BaseModel):
+    email: str
+    password: str
+
+
+class UserOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    workspace_id: uuid.UUID
+    name: str
+    email: str
+    role: str
+
+
+class AuthOut(BaseModel):
+    token: str
+    user: UserOut

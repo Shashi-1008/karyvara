@@ -5,6 +5,7 @@ agents. Every external, priced, promised or delivered action needs
 the Head's approval, and every action is written to the audit log.
 """
 
+import re
 import uuid
 from datetime import datetime, timezone
 
@@ -14,9 +15,10 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.db import get_db
-from app.models import Agent, Approval, AuditLog, BrainItem, Lead, Project, Task, Workspace
+from app.auth import create_token, get_current_user, hash_password, verify_password
+from app.models import Agent, Approval, AuditLog, BrainItem, Lead, Project, Task, User, Workspace
 from app.orchestrator import build_plan
-from app.schemas import AgentIn, AgentOut, ApprovalOut, AuditLogOut, BrainItemIn, BrainItemOut, BriefOut, DecisionIn, IntakeOut, IntentIn, IntentOut, LeadIn, LeadOut, ProjectDetailOut, ProjectIntakeIn, ProjectOut, TaskBlockIn, TaskOut
+from app.schemas import AgentIn, AuthOut, LoginIn, RegisterIn, UserOut, AgentOut, ApprovalOut, AuditLogOut, BrainItemIn, BrainItemOut, BriefOut, DecisionIn, IntakeOut, IntentIn, IntentOut, LeadIn, LeadOut, ProjectDetailOut, ProjectIntakeIn, ProjectOut, TaskBlockIn, TaskOut
 
 app = FastAPI(title="Karyvara API", version="0.1.0")
 
@@ -24,14 +26,15 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:3000", "http://127.0.0.1:3000"],
     allow_methods=["GET", "POST"],
-    allow_headers=["Content-Type"],
+    allow_headers=["Content-Type", "Authorization"],
 )
 
 
-def tag_workspace(db: Session) -> Workspace:
-    workspace = db.scalar(select(Workspace).where(Workspace.slug == "tag"))
+def tag_workspace(db: Session, current_user: User) -> Workspace:
+    """The logged-in user's workspace. Every query scopes to this."""
+    workspace = db.get(Workspace, current_user.workspace_id)
     if workspace is None:
-        raise HTTPException(status_code=503, detail="Workspace not seeded. Run: uv run python -m app.seed")
+        raise HTTPException(status_code=401, detail="Invalid workspace")
     return workspace
 
 
@@ -45,26 +48,81 @@ def health() -> dict[str, str]:
     return {"status": "ok", "service": "karyvara-api", "version": "0.1.0"}
 
 
+def _clean_email(email: str) -> str:
+    cleaned = email.strip().lower()
+    if "@" not in cleaned or "." not in cleaned.split("@")[-1]:
+        raise HTTPException(status_code=422, detail="Enter a valid email")
+    return cleaned
+
+
+@app.post("/auth/register", response_model=AuthOut, status_code=201)
+def register(payload: RegisterIn, db: Session = Depends(get_db)) -> AuthOut:
+    email = _clean_email(payload.email)
+    if len(payload.password) < 10:
+        raise HTTPException(status_code=422, detail="Password must be at least 10 characters")
+    existing = db.scalar(select(User).where(User.email == email))
+    if existing is not None:
+        if existing.password_hash:
+            raise HTTPException(status_code=409, detail="Email already registered. Login instead.")
+        # First-time claim of a seeded account with no password yet.
+        existing.name = payload.name.strip() or existing.name
+        existing.password_hash = hash_password(payload.password)
+        db.commit()
+        db.refresh(existing)
+        return AuthOut(token=create_token(existing), user=UserOut.model_validate(existing))
+    slug = re.sub(r"[^a-z0-9]+", "-", payload.workspace_name.strip().lower()).strip("-") or "workspace"
+    if db.scalar(select(Workspace).where(Workspace.slug == slug)) is not None:
+        slug = f"{slug}-{uuid.uuid4().hex[:6]}"
+    workspace = Workspace(name=payload.workspace_name.strip() or "Workspace", slug=slug, plan="starter")
+    db.add(workspace)
+    db.flush()
+    user = User(
+        workspace_id=workspace.id,
+        name=payload.name.strip() or "Head",
+        email=email,
+        role="head",
+        password_hash=hash_password(payload.password),
+    )
+    db.add(user)
+    db.commit()
+    db.refresh(user)
+    return AuthOut(token=create_token(user), user=UserOut.model_validate(user))
+
+
+@app.post("/auth/login", response_model=AuthOut)
+def login(payload: LoginIn, db: Session = Depends(get_db)) -> AuthOut:
+    email = _clean_email(payload.email)
+    user = db.scalar(select(User).where(User.email == email))
+    if user is None or not verify_password(payload.password, user.password_hash):
+        raise HTTPException(status_code=401, detail="Invalid email or password")
+    return AuthOut(token=create_token(user), user=UserOut.model_validate(user))
+
+
+@app.get("/auth/me", response_model=UserOut)
+def me(current_user: User = Depends(get_current_user)) -> User:
+    return current_user
+
+
 @app.get("/agents", response_model=list[AgentOut])
-def list_agents(db: Session = Depends(get_db)) -> list[Agent]:
-    workspace = tag_workspace(db)
+def list_agents(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)) -> list[Agent]:
+    workspace = tag_workspace(db, current_user)
     return list(db.scalars(select(Agent).where(Agent.workspace_id == workspace.id).order_by(Agent.created_at)))
 
 
 @app.get("/brain", response_model=list[BrainItemOut])
-def list_brain(db: Session = Depends(get_db)) -> list[BrainItem]:
-    workspace = tag_workspace(db)
+def list_brain(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)) -> list[BrainItem]:
+    workspace = tag_workspace(db, current_user)
     return list(db.scalars(select(BrainItem).where(BrainItem.workspace_id == workspace.id).order_by(BrainItem.created_at)))
 
 
 @app.get("/approvals", response_model=list[ApprovalOut])
-def list_approvals(db: Session = Depends(get_db)) -> list[Approval]:
-    workspace = tag_workspace(db)
+def list_approvals(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)) -> list[Approval]:
+    workspace = tag_workspace(db, current_user)
     return list(db.scalars(select(Approval).where(Approval.workspace_id == workspace.id).order_by(Approval.created_at.desc())))
 
 
 @app.post("/approvals/{approval_id}/decision", response_model=ApprovalOut)
-def decide_approval(approval_id: uuid.UUID, payload: DecisionIn, db: Session = Depends(get_db)) -> Approval:
+def decide_approval(approval_id: uuid.UUID, payload: DecisionIn, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)) -> Approval:
     if payload.decision not in {"approved", "rejected"}:
         raise HTTPException(status_code=422, detail="decision must be approved or rejected")
     approval = db.get(Approval, approval_id)
@@ -97,8 +155,8 @@ def decide_approval(approval_id: uuid.UUID, payload: DecisionIn, db: Session = D
 
 
 @app.get("/brief", response_model=BriefOut)
-def brief(db: Session = Depends(get_db)) -> BriefOut:
-    workspace = tag_workspace(db)
+def brief(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)) -> BriefOut:
+    workspace = tag_workspace(db, current_user)
     agents_total = db.scalar(select(func.count()).select_from(Agent).where(Agent.workspace_id == workspace.id)) or 0
     agents_live = db.scalar(select(func.count()).select_from(Agent).where(Agent.workspace_id == workspace.id, Agent.state == "live")) or 0
     approvals_pending = db.scalar(select(func.count()).select_from(Approval).where(Approval.workspace_id == workspace.id, Approval.status == "pending")) or 0
@@ -112,8 +170,8 @@ def brief(db: Session = Depends(get_db)) -> BriefOut:
 
 
 @app.post("/projects/intake", response_model=IntakeOut, status_code=201)
-def project_intake(payload: ProjectIntakeIn, db: Session = Depends(get_db)) -> IntakeOut:
-    workspace = tag_workspace(db)
+def project_intake(payload: ProjectIntakeIn, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)) -> IntakeOut:
+    workspace = tag_workspace(db, current_user)
     try:
         plan = build_plan(payload.scope_text)
     except ValueError as exc:
@@ -170,14 +228,14 @@ def project_intake(payload: ProjectIntakeIn, db: Session = Depends(get_db)) -> I
 
 
 @app.get("/projects", response_model=list[ProjectOut])
-def list_projects(db: Session = Depends(get_db)) -> list[Project]:
-    workspace = tag_workspace(db)
+def list_projects(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)) -> list[Project]:
+    workspace = tag_workspace(db, current_user)
     return list(db.scalars(select(Project).where(Project.workspace_id == workspace.id).order_by(Project.created_at.desc())))
 
 
 @app.get("/projects/{project_id}", response_model=ProjectDetailOut)
-def get_project(project_id: uuid.UUID, db: Session = Depends(get_db)) -> ProjectDetailOut:
-    workspace = tag_workspace(db)
+def get_project(project_id: uuid.UUID, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)) -> ProjectDetailOut:
+    workspace = tag_workspace(db, current_user)
     project = db.get(Project, project_id)
     if project is None or project.workspace_id != workspace.id:
         raise HTTPException(status_code=404, detail="Project not found")
@@ -193,8 +251,8 @@ def get_project(project_id: uuid.UUID, db: Session = Depends(get_db)) -> Project
 
 
 @app.get("/audit", response_model=list[AuditLogOut])
-def list_audit(db: Session = Depends(get_db)) -> list[AuditLog]:
-    workspace = tag_workspace(db)
+def list_audit(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)) -> list[AuditLog]:
+    workspace = tag_workspace(db, current_user)
     return list(
         db.scalars(
             select(AuditLog)
@@ -206,8 +264,8 @@ def list_audit(db: Session = Depends(get_db)) -> list[AuditLog]:
 
 
 @app.post("/tasks/{task_id}/complete", response_model=TaskOut)
-def complete_task(task_id: uuid.UUID, db: Session = Depends(get_db)) -> Task:
-    workspace = tag_workspace(db)
+def complete_task(task_id: uuid.UUID, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)) -> Task:
+    workspace = tag_workspace(db, current_user)
     task = db.get(Task, task_id)
     if task is None:
         raise HTTPException(status_code=404, detail="Task not found")
@@ -258,13 +316,13 @@ def complete_task(task_id: uuid.UUID, db: Session = Depends(get_db)) -> Task:
 
 
 @app.post("/intent", response_model=IntentOut)
-def intent(payload: IntentIn, db: Session = Depends(get_db)) -> IntentOut:
+def intent(payload: IntentIn, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)) -> IntentOut:
     """Answer the Head's plain-words questions from live company data.
 
     Rule-based v1: deterministic and honest. An LLM can replace the
     matching later behind this same endpoint.
     """
-    workspace = tag_workspace(db)
+    workspace = tag_workspace(db, current_user)
     text = payload.text.strip().lower()
     if not text:
         return IntentOut(answer="Ask me: status, who is blocked, what needs me, or projects.")
@@ -333,8 +391,8 @@ def intent(payload: IntentIn, db: Session = Depends(get_db)) -> IntentOut:
 
 
 @app.post("/brain", response_model=BrainItemOut, status_code=201)
-def add_brain_item(payload: BrainItemIn, db: Session = Depends(get_db)) -> BrainItem:
-    workspace = tag_workspace(db)
+def add_brain_item(payload: BrainItemIn, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)) -> BrainItem:
+    workspace = tag_workspace(db, current_user)
     if payload.visibility not in {"shared", "department", "private"}:
         raise HTTPException(status_code=422, detail="visibility must be shared, department or private")
     if len(payload.title.strip()) < 3 or len(payload.body.strip()) < 10:
@@ -362,8 +420,8 @@ def add_brain_item(payload: BrainItemIn, db: Session = Depends(get_db)) -> Brain
 
 
 @app.post("/agents", response_model=AgentOut, status_code=201)
-def create_agent(payload: AgentIn, db: Session = Depends(get_db)) -> Agent:
-    workspace = tag_workspace(db)
+def create_agent(payload: AgentIn, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)) -> Agent:
+    workspace = tag_workspace(db, current_user)
     if payload.kind not in {"ai", "human"}:
         raise HTTPException(status_code=422, detail="kind must be ai or human")
     name = payload.name.strip()
@@ -403,8 +461,8 @@ LEAD_SOURCES = {"manual", "sales_agent", "referral", "inbound"}
 
 
 @app.post("/leads", response_model=LeadOut, status_code=201)
-def create_lead(payload: LeadIn, db: Session = Depends(get_db)) -> Lead:
-    workspace = tag_workspace(db)
+def create_lead(payload: LeadIn, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)) -> Lead:
+    workspace = tag_workspace(db, current_user)
     company = payload.company_name.strip()
     if len(company) < 2:
         raise HTTPException(status_code=422, detail="Company name is too short")
@@ -432,16 +490,16 @@ def create_lead(payload: LeadIn, db: Session = Depends(get_db)) -> Lead:
 
 
 @app.get("/leads", response_model=list[LeadOut])
-def list_leads(status: str | None = None, db: Session = Depends(get_db)) -> list[Lead]:
-    workspace = tag_workspace(db)
+def list_leads(status: str | None = None, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)) -> list[Lead]:
+    workspace = tag_workspace(db, current_user)
     query = select(Lead).where(Lead.workspace_id == workspace.id)
     if status:
         query = query.where(Lead.status == status)
     return list(db.scalars(query.order_by(Lead.created_at.desc())))
 
 
-def get_lead_or_404(lead_id: uuid.UUID, db: Session) -> Lead:
-    workspace = tag_workspace(db)
+def get_lead_or_404(lead_id: uuid.UUID, db: Session, current_user: User) -> Lead:
+    workspace = tag_workspace(db, current_user)
     lead = db.get(Lead, lead_id)
     if lead is None or lead.workspace_id != workspace.id:
         raise HTTPException(status_code=404, detail="Lead not found")
@@ -449,8 +507,8 @@ def get_lead_or_404(lead_id: uuid.UUID, db: Session) -> Lead:
 
 
 @app.post("/leads/{lead_id}/qualify", response_model=LeadOut)
-def qualify_lead(lead_id: uuid.UUID, db: Session = Depends(get_db)) -> Lead:
-    lead = get_lead_or_404(lead_id, db)
+def qualify_lead(lead_id: uuid.UUID, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)) -> Lead:
+    lead = get_lead_or_404(lead_id, db, current_user)
     if lead.status != "new":
         raise HTTPException(status_code=409, detail="Only a new lead can be qualified")
     lead.status = "qualified"
@@ -461,8 +519,8 @@ def qualify_lead(lead_id: uuid.UUID, db: Session = Depends(get_db)) -> Lead:
 
 
 @app.post("/leads/{lead_id}/convert", response_model=IntakeOut, status_code=201)
-def convert_lead(lead_id: uuid.UUID, db: Session = Depends(get_db)) -> IntakeOut:
-    lead = get_lead_or_404(lead_id, db)
+def convert_lead(lead_id: uuid.UUID, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)) -> IntakeOut:
+    lead = get_lead_or_404(lead_id, db, current_user)
     if lead.status != "qualified":
         raise HTTPException(status_code=409, detail="Only a qualified lead can convert to a project")
     scope = (
@@ -474,6 +532,7 @@ def convert_lead(lead_id: uuid.UUID, db: Session = Depends(get_db)) -> IntakeOut
     intake = project_intake(
         ProjectIntakeIn(name=lead.company_name, client_name=lead.company_name, scope_text=scope, budget_limit_usd=500.0),
         db,
+        current_user,
     )
     lead.status = "converted"
     lead.converted_project_id = intake.project.id
@@ -482,8 +541,8 @@ def convert_lead(lead_id: uuid.UUID, db: Session = Depends(get_db)) -> IntakeOut
     return intake
 
 
-def get_task_or_404(task_id: uuid.UUID, db: Session) -> tuple[Task, Project]:
-    workspace = tag_workspace(db)
+def get_task_or_404(task_id: uuid.UUID, db: Session, current_user: User) -> tuple[Task, Project]:
+    workspace = tag_workspace(db, current_user)
     task = db.get(Task, task_id)
     if task is None:
         raise HTTPException(status_code=404, detail="Task not found")
@@ -494,8 +553,8 @@ def get_task_or_404(task_id: uuid.UUID, db: Session) -> tuple[Task, Project]:
 
 
 @app.post("/tasks/{task_id}/block", response_model=TaskOut)
-def block_task(task_id: uuid.UUID, payload: TaskBlockIn, db: Session = Depends(get_db)) -> Task:
-    task, project = get_task_or_404(task_id, db)
+def block_task(task_id: uuid.UUID, payload: TaskBlockIn, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)) -> Task:
+    task, project = get_task_or_404(task_id, db, current_user)
     reason = payload.reason.strip()
     if len(reason) < 5:
         raise HTTPException(status_code=422, detail="Give a clear blocked reason")
@@ -510,8 +569,8 @@ def block_task(task_id: uuid.UUID, payload: TaskBlockIn, db: Session = Depends(g
 
 
 @app.post("/tasks/{task_id}/unblock", response_model=TaskOut)
-def unblock_task(task_id: uuid.UUID, db: Session = Depends(get_db)) -> Task:
-    task, project = get_task_or_404(task_id, db)
+def unblock_task(task_id: uuid.UUID, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)) -> Task:
+    task, project = get_task_or_404(task_id, db, current_user)
     if task.status != "blocked":
         raise HTTPException(status_code=409, detail="Only a blocked task can be unblocked")
     task.status = "in_progress"
