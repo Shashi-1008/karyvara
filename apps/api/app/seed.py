@@ -1,8 +1,11 @@
-"""Seed workspace #1 (TAG), the Head, and the agent company. Idempotent."""
+"""Seed workspace #1 (TAG), the Head, and the agent company. Idempotent.
+
+Run `uv run alembic upgrade head` first: migrations own the schema.
+"""
 
 from sqlalchemy import select
 
-from app.db import Base, SessionLocal, engine
+from app.db import Base, SessionLocal
 from app.models import Agent, AuditLog, BrainItem, User, Workspace
 
 AGENTS = [
@@ -30,7 +33,6 @@ BRAIN = [
 
 
 def main() -> None:
-    Base.metadata.create_all(engine)
     db = SessionLocal()
     try:
         workspace = db.scalar(select(Workspace).where(Workspace.slug == "tag"))
