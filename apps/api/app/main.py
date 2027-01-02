@@ -18,6 +18,7 @@ from app.db import get_db
 from app.auth import create_token, get_current_user, hash_password, verify_password
 from app.models import Agent, Approval, AuditLog, BrainItem, Lead, Project, Task, User, Workspace
 from app.orchestrator import build_plan
+from app.outreach import draft_outreach, pack_for
 from app.schemas import AgentIn, AuthOut, LoginIn, RegisterIn, UserOut, AgentOut, ApprovalOut, AuditLogOut, BrainItemIn, BrainItemOut, BriefOut, DecisionIn, IntakeOut, IntentIn, IntentOut, LeadIn, LeadOut, ProjectDetailOut, ProjectIntakeIn, ProjectOut, TaskBlockIn, TaskOut
 
 app = FastAPI(title="Karyvara API", version="0.1.0")
@@ -125,8 +126,9 @@ def list_approvals(db: Session = Depends(get_db), current_user: User = Depends(g
 def decide_approval(approval_id: uuid.UUID, payload: DecisionIn, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)) -> Approval:
     if payload.decision not in {"approved", "rejected"}:
         raise HTTPException(status_code=422, detail="decision must be approved or rejected")
+    workspace = tag_workspace(db, current_user)
     approval = db.get(Approval, approval_id)
-    if approval is None:
+    if approval is None or approval.workspace_id != workspace.id:
         raise HTTPException(status_code=404, detail="Approval not found")
     if approval.status != "pending":
         raise HTTPException(status_code=409, detail="Approval already decided")
@@ -544,6 +546,32 @@ def convert_lead(lead_id: uuid.UUID, db: Session = Depends(get_db), current_user
     db.commit()
     return intake
 
+
+
+@app.post("/leads/{lead_id}/outreach-draft", response_model=ApprovalOut, status_code=201)
+def lead_outreach_draft(lead_id: uuid.UUID, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)) -> Approval:
+    lead = get_lead_or_404(lead_id, db, current_user)
+    if lead.status == "converted":
+        raise HTTPException(status_code=409, detail="Lead already converted")
+    agent_name, draft = draft_outreach(lead.company_name, lead.contact_name, lead.industry, lead.notes)
+    pack = pack_for(lead.industry)
+    approval = Approval(
+        workspace_id=lead.workspace_id,
+        kind="outreach_approval",
+        title=f"Approve outreach to {lead.company_name} ({lead.industry.replace('_', ' ')})",
+        why=draft,
+        cost_usd=0.0,
+        risk=pack["risk"],
+        confidence=70,
+        recommendation=f"{agent_name} drafted this. Approve to send manually. Compliance: {pack['compliance']}" + (f" Internal note: {lead.notes.strip()}" if lead.notes.strip() else ""),
+        status="pending",
+    )
+    db.add(approval)
+    db.flush()
+    db.add(AuditLog(workspace_id=lead.workspace_id, actor=agent_name, action="outreach_drafted", detail=f"Outreach draft for {lead.company_name} queued for Head approval.", entity_type="lead", entity_id=str(lead.id)))
+    db.commit()
+    db.refresh(approval)
+    return approval
 
 def get_task_or_404(task_id: uuid.UUID, db: Session, current_user: User) -> tuple[Task, Project]:
     workspace = tag_workspace(db, current_user)
