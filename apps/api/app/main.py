@@ -458,6 +458,7 @@ def create_agent(payload: AgentIn, db: Session = Depends(get_db), current_user: 
 
 
 LEAD_SOURCES = {"manual", "sales_agent", "referral", "inbound"}
+LEAD_INDUSTRIES = {"general", "healthcare", "automotive", "finance", "real_estate", "education", "retail", "hospitality", "legal", "other"}
 
 
 @app.post("/leads", response_model=LeadOut, status_code=201)
@@ -468,6 +469,8 @@ def create_lead(payload: LeadIn, db: Session = Depends(get_db), current_user: Us
         raise HTTPException(status_code=422, detail="Company name is too short")
     if payload.source not in LEAD_SOURCES:
         raise HTTPException(status_code=422, detail="Unknown lead source")
+    if payload.industry not in LEAD_INDUSTRIES:
+        raise HTTPException(status_code=422, detail="Unknown industry")
     if payload.score is not None and not 0 <= payload.score <= 100:
         raise HTTPException(status_code=422, detail="Score must be between 0 and 100")
     lead = Lead(
@@ -476,6 +479,7 @@ def create_lead(payload: LeadIn, db: Session = Depends(get_db), current_user: Us
         contact_name=payload.contact_name,
         contact_role=payload.contact_role,
         source=payload.source,
+        industry=payload.industry,
         status="new",
         score=payload.score,
         notes=payload.notes,

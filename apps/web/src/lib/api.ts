@@ -141,6 +141,7 @@ export type Lead = {
   contact_name: string | null;
   contact_role: string | null;
   source: string;
+  industry: string;
   status: string;
   score: number | null;
   notes: string;
