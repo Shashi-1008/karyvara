@@ -13,6 +13,7 @@ export function LeadAdd() {
   const [contact, setContact] = useState("");
   const [role, setRole] = useState("");
   const [source, setSource] = useState("manual");
+  const [industry, setIndustry] = useState("general");
   const [score, setScore] = useState("");
   const [notes, setNotes] = useState("");
   const [nextAction, setNextAction] = useState("");
@@ -33,6 +34,7 @@ export function LeadAdd() {
           contact_name: contact.trim() || null,
           contact_role: role.trim() || null,
           source,
+          industry,
           score: score === "" ? null : Number(score),
           notes: notes.trim(),
           next_action: nextAction.trim() || null,
@@ -61,6 +63,18 @@ export function LeadAdd() {
           <option value="referral">Referral</option>
           <option value="inbound">Inbound</option>
           <option value="sales_agent">Sales agent</option>
+        </select>
+        <select className={inputClass} value={industry} onChange={(e) => setIndustry(e.target.value)} aria-label="Industry">
+          <option value="general">General</option>
+          <option value="healthcare">Healthcare</option>
+          <option value="automotive">Automotive</option>
+          <option value="finance">Finance</option>
+          <option value="real_estate">Real estate</option>
+          <option value="education">Education</option>
+          <option value="retail">Retail</option>
+          <option value="hospitality">Hospitality</option>
+          <option value="legal">Legal</option>
+          <option value="other">Other</option>
         </select>
         <input className={inputClass} value={score} onChange={(e) => setScore(e.target.value)} placeholder="Score 0-100 (optional)" type="number" min="0" max="100" />
         <input className={inputClass} value={nextAction} onChange={(e) => setNextAction(e.target.value)} placeholder="Next action (optional)" />

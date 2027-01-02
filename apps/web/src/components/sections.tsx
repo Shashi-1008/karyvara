@@ -197,7 +197,7 @@ export async function LeadsSection() {
               <div className="min-w-0 flex-1">
                 <p className="font-medium text-paper">{lead.company_name}</p>
                 <p className="mt-0.5 text-xs text-muted">
-                  {[lead.contact_name, lead.contact_role, lead.source.replaceAll("_", " ")].filter(Boolean).join(" · ")}
+                  {[lead.contact_name, lead.contact_role, lead.industry?.replaceAll("_", " "), lead.source.replaceAll("_", " ")].filter(Boolean).join(" · ")}
                   {lead.next_action ? ` · Next: ${lead.next_action}` : ""}
                 </p>
               </div>

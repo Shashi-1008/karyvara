@@ -179,6 +179,7 @@ class Lead(Base, TimestampMixin):
     contact_name: Mapped[str | None] = mapped_column(String(120), nullable=True)
     contact_role: Mapped[str | None] = mapped_column(String(120), nullable=True)
     source: Mapped[str] = mapped_column(String(60), default="manual", nullable=False)
+    industry: Mapped[str] = mapped_column(String(60), default="general", server_default="general", nullable=False)
     status: Mapped[str] = mapped_column(String(40), default="new", nullable=False)
     score: Mapped[int | None] = mapped_column(Integer, nullable=True)
     notes: Mapped[str] = mapped_column(Text, default="", nullable=False)

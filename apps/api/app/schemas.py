@@ -146,6 +146,7 @@ class LeadIn(BaseModel):
     contact_name: str | None = None
     contact_role: str | None = None
     source: str = "manual"
+    industry: str = "general"
     score: int | None = None
     notes: str = ""
     next_action: str | None = None
@@ -159,6 +160,7 @@ class LeadOut(BaseModel):
     contact_name: str | None
     contact_role: str | None
     source: str
+    industry: str = "general"
     status: str
     score: int | None
     notes: str
