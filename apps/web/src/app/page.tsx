@@ -7,6 +7,8 @@ import { ScopeIntake } from "@/components/scope-intake";
 import { TaskActions } from "@/components/task-actions";
 import { BrainAdd } from "@/components/brain-add";
 import { AgentAdd } from "@/components/agent-add";
+import { LeadAdd } from "@/components/lead-add";
+import { LeadActions } from "@/components/lead-actions";
 import { PresenceOrb } from "@/components/presence-orb";
 import {
   getAgents,
@@ -14,6 +16,7 @@ import {
   getAudit,
   getBrain,
   getBrief,
+  getLeads,
   getProject,
   getProjects,
 } from "@/lib/api";
@@ -129,13 +132,14 @@ async function BriefSection() {
     { label: "In progress", value: brief.tasks_in_progress },
     { label: "Blocked", value: brief.tasks_blocked },
     { label: "Needs you", value: brief.approvals_pending },
+    { label: "New leads", value: brief.leads_new },
   ];
   return (
     <GlassPanel className="p-6">
       <p className="text-xs font-semibold tracking-[0.3em] text-live uppercase">
         Morning brief
       </p>
-      <div className="mt-5 grid grid-cols-2 gap-6 sm:grid-cols-4">
+      <div className="mt-5 grid grid-cols-2 gap-6 sm:grid-cols-5">
         {stats.map((stat) => (
           <div key={stat.label}>
             <p className="text-3xl font-semibold text-paper tabular-nums">{stat.value}</p>
@@ -143,6 +147,42 @@ async function BriefSection() {
           </div>
         ))}
       </div>
+    </GlassPanel>
+  );
+}
+
+async function LeadsSection() {
+  await connection();
+  const leads = await getLeads();
+  return (
+    <GlassPanel className="p-6">
+      <p className="text-xs font-semibold tracking-[0.3em] text-live uppercase">Leads</p>
+      <h2 className="mt-2 text-xl font-semibold text-paper">Where work comes from</h2>
+      {leads === null ? (
+        <p className="mt-4 text-sm text-muted">Leads are offline. Start the API on port 8000 and refresh.</p>
+      ) : leads.length === 0 ? (
+        <p className="mt-4 text-sm text-muted">No leads yet. Add the first company TAG should win.</p>
+      ) : (
+        <ul className="mt-5 divide-y divide-line">
+          {leads.map((lead) => (
+            <li key={lead.id} className="flex flex-wrap items-center gap-3 py-4">
+              <div className="min-w-0 flex-1">
+                <p className="font-medium text-paper">{lead.company_name}</p>
+                <p className="mt-0.5 text-xs text-muted">
+                  {[lead.contact_name, lead.contact_role, lead.source.replaceAll("_", " ")].filter(Boolean).join(" · ")}
+                  {lead.next_action ? ` · Next: ${lead.next_action}` : ""}
+                </p>
+              </div>
+              {lead.score !== null ? (
+                <span className="rounded-full border border-line px-3 py-1 text-xs font-semibold text-paper tabular-nums">{lead.score}</span>
+              ) : null}
+              <span className={`text-xs font-semibold tracking-widest uppercase ${lead.status === "converted" ? "text-verified" : "text-faint"}`}>{lead.status}</span>
+              <LeadActions leadId={lead.id} status={lead.status} />
+            </li>
+          ))}
+        </ul>
+      )}
+      <LeadAdd />
     </GlassPanel>
   );
 }
@@ -269,6 +309,9 @@ export default function Home() {
       <ScopeIntake />
       <Suspense fallback={null}>
         <ProjectsSection />
+      </Suspense>
+      <Suspense fallback={null}>
+        <LeadsSection />
       </Suspense>
       <Suspense fallback={null}>
         <BrainSection />

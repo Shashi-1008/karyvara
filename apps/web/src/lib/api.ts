@@ -25,6 +25,8 @@ export type Brief = {
   tasks_blocked: number;
   tasks_in_progress: number;
   tasks_done: number;
+  leads_new: number;
+  leads_qualified: number;
 };
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8000";
@@ -120,4 +122,22 @@ export function getBrain(): Promise<BrainItem[] | null> {
 
 export function getAudit(): Promise<AuditEntry[] | null> {
   return getJson<AuditEntry[]>("/audit");
+}
+
+export type Lead = {
+  id: string;
+  company_name: string;
+  contact_name: string | null;
+  contact_role: string | null;
+  source: string;
+  status: string;
+  score: number | null;
+  notes: string;
+  next_action: string | null;
+  converted_project_id: string | null;
+  created_at: string;
+};
+
+export function getLeads(): Promise<Lead[] | null> {
+  return getJson<Lead[]>("/leads");
 }
