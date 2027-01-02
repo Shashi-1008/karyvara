@@ -106,7 +106,9 @@ def brief(db: Session = Depends(get_db)) -> BriefOut:
     tasks_blocked = db.scalar(select(func.count()).select_from(Task).join(Project).where(Project.workspace_id == workspace.id, Task.status == "blocked")) or 0
     tasks_in_progress = db.scalar(select(func.count()).select_from(Task).join(Project).where(Project.workspace_id == workspace.id, Task.status == "in_progress")) or 0
     tasks_done = db.scalar(select(func.count()).select_from(Task).join(Project).where(Project.workspace_id == workspace.id, Task.status == "done")) or 0
-    return BriefOut(workspace=workspace.name, agents_total=agents_total, agents_live=agents_live, approvals_pending=approvals_pending, projects_active=projects_active, tasks_blocked=tasks_blocked, tasks_in_progress=tasks_in_progress, tasks_done=tasks_done)
+    leads_new = db.scalar(select(func.count()).select_from(Lead).where(Lead.workspace_id == workspace.id, Lead.status == "new")) or 0
+    leads_qualified = db.scalar(select(func.count()).select_from(Lead).where(Lead.workspace_id == workspace.id, Lead.status == "qualified")) or 0
+    return BriefOut(workspace=workspace.name, agents_total=agents_total, agents_live=agents_live, approvals_pending=approvals_pending, projects_active=projects_active, tasks_blocked=tasks_blocked, tasks_in_progress=tasks_in_progress, tasks_done=tasks_done, leads_new=leads_new, leads_qualified=leads_qualified)
 
 
 @app.post("/projects/intake", response_model=IntakeOut, status_code=201)
@@ -436,3 +438,45 @@ def list_leads(status: str | None = None, db: Session = Depends(get_db)) -> list
     if status:
         query = query.where(Lead.status == status)
     return list(db.scalars(query.order_by(Lead.created_at.desc())))
+
+
+def get_lead_or_404(lead_id: uuid.UUID, db: Session) -> Lead:
+    workspace = tag_workspace(db)
+    lead = db.get(Lead, lead_id)
+    if lead is None or lead.workspace_id != workspace.id:
+        raise HTTPException(status_code=404, detail="Lead not found")
+    return lead
+
+
+@app.post("/leads/{lead_id}/qualify", response_model=LeadOut)
+def qualify_lead(lead_id: uuid.UUID, db: Session = Depends(get_db)) -> Lead:
+    lead = get_lead_or_404(lead_id, db)
+    if lead.status != "new":
+        raise HTTPException(status_code=409, detail="Only a new lead can be qualified")
+    lead.status = "qualified"
+    db.add(AuditLog(workspace_id=lead.workspace_id, actor="Shashi", action="lead_qualified", detail=f"{lead.company_name} qualified.", entity_type="lead", entity_id=str(lead.id)))
+    db.commit()
+    db.refresh(lead)
+    return lead
+
+
+@app.post("/leads/{lead_id}/convert", response_model=IntakeOut, status_code=201)
+def convert_lead(lead_id: uuid.UUID, db: Session = Depends(get_db)) -> IntakeOut:
+    lead = get_lead_or_404(lead_id, db)
+    if lead.status != "qualified":
+        raise HTTPException(status_code=409, detail="Only a qualified lead can convert to a project")
+    scope = (
+        f"Project for {lead.company_name}. {lead.notes} "
+        f"Contact: {lead.contact_name or 'to confirm'} ({lead.contact_role or 'role to confirm'}). "
+        f"Next action: {lead.next_action or 'discovery call, Head approves'}. "
+        "Goals, users and features to confirm in discovery before any external work."
+    )
+    intake = project_intake(
+        ProjectIntakeIn(name=lead.company_name, client_name=lead.company_name, scope_text=scope, budget_limit_usd=500.0),
+        db,
+    )
+    lead.status = "converted"
+    lead.converted_project_id = intake.project.id
+    db.add(AuditLog(workspace_id=lead.workspace_id, actor="Nishu", action="lead_converted", detail=f"{lead.company_name} converted to a project; plan approval queued.", entity_type="lead", entity_id=str(lead.id)))
+    db.commit()
+    return intake

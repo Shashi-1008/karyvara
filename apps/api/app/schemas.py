@@ -62,6 +62,8 @@ class BriefOut(BaseModel):
     tasks_blocked: int
     tasks_in_progress: int
     tasks_done: int
+    leads_new: int = 0
+    leads_qualified: int = 0
 
 
 class ProjectIntakeIn(BaseModel):

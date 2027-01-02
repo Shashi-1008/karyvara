@@ -14,3 +14,9 @@ def test_lead_input_defaults() -> None:
     assert lead.source == "manual"
     assert lead.score is None
     assert lead.notes == ""
+
+
+def test_lead_qualify_convert_routes_exist() -> None:
+    paths = app.openapi()["paths"]
+    assert "/leads/{lead_id}/qualify" in paths
+    assert "/leads/{lead_id}/convert" in paths
