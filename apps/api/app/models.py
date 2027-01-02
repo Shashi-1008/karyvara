@@ -185,3 +185,21 @@ class Lead(Base, TimestampMixin):
     notes: Mapped[str] = mapped_column(Text, default="", nullable=False)
     next_action: Mapped[str | None] = mapped_column(String(200), nullable=True)
     converted_project_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("projects.id"), nullable=True)
+
+
+class Booking(Base, TimestampMixin):
+    """An appointment: clinic visit or garage service. One core, two packs."""
+
+    __tablename__ = "bookings"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    workspace_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("workspaces.id"), nullable=False)
+    customer_name: Mapped[str] = mapped_column(String(160), nullable=False)
+    customer_phone: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    service: Mapped[str] = mapped_column(String(160), nullable=False)
+    industry: Mapped[str] = mapped_column(String(60), default="healthcare", server_default="healthcare", nullable=False)
+    starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    duration_minutes: Mapped[int] = mapped_column(Integer, default=30, nullable=False)
+    status: Mapped[str] = mapped_column(String(40), default="booked", nullable=False)
+    reminder_sent: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    notes: Mapped[str] = mapped_column(Text, default="", nullable=False)

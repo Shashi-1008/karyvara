@@ -198,3 +198,29 @@ class UserOut(BaseModel):
 class AuthOut(BaseModel):
     token: str
     user: UserOut
+
+
+class BookingIn(BaseModel):
+    customer_name: str
+    customer_phone: str | None = None
+    service: str
+    industry: str = "healthcare"
+    starts_at: datetime
+    duration_minutes: int = 30
+    notes: str = ""
+
+
+class BookingOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    customer_name: str
+    customer_phone: str | None
+    service: str
+    industry: str
+    starts_at: datetime
+    duration_minutes: int
+    status: str
+    reminder_sent: bool
+    notes: str
+    created_at: datetime

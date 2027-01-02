@@ -1,3 +1,5 @@
+import { BookingActions } from "@/components/booking-actions";
+import { BookingAdd } from "@/components/booking-add";
 import { connection } from "next/server";
 import { DecisionCard } from "@/components/decision-card";
 import { GlassPanel } from "@/components/glass-panel";
@@ -13,6 +15,7 @@ import {
   getAgents,
   getApprovals,
   getAudit,
+  getBookings,
   getBrain,
   getBrief,
   getLeads,
@@ -353,3 +356,40 @@ export async function DecisionsSection() {
   );
 }
 
+
+
+export async function BookingsSection() {
+  const bookings = await getBookings();
+  return (
+    <GlassPanel className="p-6">
+      <p className="text-xs font-semibold tracking-[0.3em] text-live uppercase">Bookings</p>
+      <h2 className="mt-2 text-2xl font-semibold text-paper">Appointments, without phone chaos</h2>
+      {bookings === null ? (
+        <p className="mt-4 text-sm text-muted">Bookings unavailable. Is the API running and are you logged in?</p>
+      ) : bookings.length === 0 ? (
+        <p className="mt-4 text-sm text-muted">No bookings yet. Book the first clinic or garage appointment below.</p>
+      ) : (
+        <ul className="mt-5 divide-y divide-line">
+          {bookings.map((booking) => (
+            <li key={booking.id} className="flex flex-wrap items-center justify-between gap-3 py-4">
+              <div>
+                <p className="font-medium text-paper">{booking.customer_name} · {booking.service}</p>
+                <p className="mt-1 text-sm text-muted">
+                  {new Date(booking.starts_at).toLocaleString()} · {booking.duration_minutes} min · {booking.industry}
+                  {booking.customer_phone ? ` · ${booking.customer_phone}` : ""}
+                </p>
+              </div>
+              <div className="flex items-center gap-3">
+                <span className={booking.status === "completed" ? "text-xs font-semibold uppercase tracking-widest text-verified" : booking.status === "cancelled" ? "text-xs font-semibold uppercase tracking-widest text-risk" : "text-xs font-semibold uppercase tracking-widest text-live"}>
+                  {booking.status}
+                </span>
+                <BookingActions bookingId={booking.id} status={booking.status} />
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      <BookingAdd />
+    </GlassPanel>
+  );
+}
