@@ -31,9 +31,19 @@ export type Brief = {
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8000";
 
+async function authHeaders(): Promise<Record<string, string>> {
+  try {
+    const { cookies } = await import("next/headers");
+    const token = (await cookies()).get("karyvara_token")?.value;
+    return token ? { Authorization: `Bearer ${token}` } : {};
+  } catch {
+    return {};
+  }
+}
+
 async function getJson<T>(path: string): Promise<T | null> {
   try {
-    const response = await fetch(`${API_URL}${path}`, { cache: "no-store" });
+    const response = await fetch(`${API_URL}${path}`, { cache: "no-store", headers: await authHeaders() });
     if (!response.ok) return null;
     return (await response.json()) as T;
   } catch {

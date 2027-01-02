@@ -1,5 +1,6 @@
 "use client";
 
+import { authHeaders } from "@/lib/auth-client";
 import { useState } from "react";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8000";
@@ -17,7 +18,7 @@ export function IntentBar() {
     try {
       const response = await fetch(`${API_URL}/intent`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...authHeaders() },
         body: JSON.stringify({ text }),
       });
       if (!response.ok) throw new Error("intent failed");

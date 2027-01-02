@@ -1,5 +1,6 @@
 "use client";
 
+import { authHeaders } from "@/lib/auth-client";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -18,7 +19,7 @@ export function TaskActions({ taskId, status }: { taskId: string; status: string
     try {
       const response = await fetch(`${API_URL}/tasks/${taskId}/${path}`, {
         method: "POST",
-        headers: body ? { "Content-Type": "application/json" } : undefined,
+        headers: body ? { "Content-Type": "application/json", ...authHeaders() } : authHeaders(),
         body: body ? JSON.stringify(body) : undefined,
       });
       if (!response.ok) throw new Error("task action failed");
