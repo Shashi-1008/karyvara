@@ -44,6 +44,17 @@ export function TaskActions({ taskId, status }: { taskId: string; status: string
     );
   }
 
+  if (status === "in_review") {
+    return (
+      <span className="ml-auto flex shrink-0 items-center gap-3">
+        {error ? <span className="text-xs text-risk">{error}</span> : null}
+        <button type="button" disabled={busy} onClick={() => act("complete")} className="rounded-full bg-live px-3 py-1 text-xs font-semibold text-ink-950 transition hover:brightness-110 disabled:opacity-50">
+          {busy ? "Approving..." : "Approve deliverable"}
+        </button>
+      </span>
+    );
+  }
+
   if (status !== "in_progress") return null;
 
   return (
@@ -61,6 +72,9 @@ export function TaskActions({ taskId, status }: { taskId: string; status: string
         </>
       ) : (
         <>
+          <button type="button" disabled={busy} onClick={() => act("execute")} className="rounded-full bg-live px-3 py-1 text-xs font-semibold text-ink-950 transition hover:brightness-110 disabled:opacity-50">
+            {busy ? "Agent working..." : "Run agent"}
+          </button>
           <button type="button" disabled={busy} onClick={() => setBlocking(true)} className="rounded-full border border-decision/50 px-3 py-1 text-xs font-medium text-decision transition hover:bg-decision/10 disabled:opacity-50">
             Block
           </button>
