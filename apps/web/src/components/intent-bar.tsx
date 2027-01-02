@@ -35,7 +35,7 @@ export function IntentBar() {
     <div>
       <form
         onSubmit={submit}
-        className="flex items-center gap-3 rounded-full border border-line bg-ink-900/80 py-2 pr-2 pl-6 shadow-panel backdrop-blur-xl"
+        className="flex items-center gap-3 rounded-full border border-line bg-ink-900/80 py-2 pr-2 pl-6 shadow-panel backdrop-blur-xl transition focus-within:border-live/50 focus-within:shadow-[0_0_0_4px_rgb(45_212_191/0.08)]"
         aria-label="Give Karyvara an intent"
       >
         <span className="size-2 shrink-0 rounded-full bg-live shadow-[0_0_12px_rgb(45_212_191/0.7)]" />
@@ -44,7 +44,7 @@ export function IntentBar() {
           value={text}
           onChange={(event) => setText(event.target.value)}
           placeholder="Tell Karyvara what you want…  (try: Who is blocked?)"
-          className="w-full bg-transparent text-base text-paper outline-none placeholder:text-faint"
+          className="intent-input w-full bg-transparent text-base text-paper outline-none placeholder:text-faint focus:outline-none focus-visible:outline-none"
           aria-label="Intent"
         />
         <kbd className="hidden shrink-0 rounded-md border border-line bg-ink-800 px-2 py-1 font-mono text-xs text-muted sm:block">
