@@ -1,6 +1,7 @@
 import { BookingActions } from "@/components/booking-actions";
 import { BookingAdd } from "@/components/booking-add";
 import { connection } from "next/server";
+import { DeliverableBox } from "@/components/deliverable-box";
 import { DecisionCard } from "@/components/decision-card";
 import { GlassPanel } from "@/components/glass-panel";
 import { TaskActions } from "@/components/task-actions";
@@ -146,8 +147,8 @@ export async function ProjectsSection() {
                   ) : null}
                   {task.deliverable ? (
                     <details className="w-full pl-10">
-                      <summary className="cursor-pointer text-xs font-semibold tracking-widest text-live uppercase">Agent deliverable</summary>
-                      <pre className="mt-2 max-h-96 overflow-auto rounded-xl border border-line bg-ink-950/60 p-4 text-xs leading-6 whitespace-pre-wrap text-muted">{task.deliverable}</pre>
+                      <summary className="cursor-pointer text-xs font-semibold tracking-widest text-live uppercase select-none">Agent deliverable</summary>
+                      <DeliverableBox text={task.deliverable} />
                     </details>
                   ) : null}
                 </li>

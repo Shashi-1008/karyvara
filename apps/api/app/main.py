@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 from app.db import get_db
 from app.auth import create_token, get_current_user, hash_password, verify_password
 from app.models import Agent, AgentRun, Booking, Approval, AuditLog, BrainItem, Lead, Project, Task, User, Workspace
+from app.config import settings
 from app.llm import LLMUnavailable, generate
 from app.orchestrator import build_plan
 from app.outreach import draft_outreach, pack_for
