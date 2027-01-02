@@ -6,6 +6,7 @@ import { IntentBar } from "@/components/intent-bar";
 import { ScopeIntake } from "@/components/scope-intake";
 import { TaskActions } from "@/components/task-actions";
 import { BrainAdd } from "@/components/brain-add";
+import { BrainGraph, type GraphNode } from "@/components/brain-graph";
 import { AgentAdd } from "@/components/agent-add";
 import { LeadAdd } from "@/components/lead-add";
 import { LeadActions } from "@/components/lead-actions";
@@ -215,6 +216,56 @@ async function LeadsSection() {
   );
 }
 
+
+async function BrainGraphSection() {
+  await connection();
+  const [agents, brain, projects, leads] = await Promise.all([
+    getAgents(),
+    getBrain(),
+    getProjects(),
+    getLeads(),
+  ]);
+  if (!agents && !brain && !projects && !leads) return null;
+  const nodes: GraphNode[] = [
+    ...(agents ?? []).filter((agent) => agent.name !== "Nishu").map((agent) => ({
+      id: `agent-${agent.id}`,
+      label: agent.name,
+      cluster: "agents" as const,
+      detail: `${agent.role} - ${agent.department}.`,
+    })),
+    ...(brain ?? []).map((item) => ({
+      id: `brain-${item.id}`,
+      label: item.title,
+      cluster: "brain" as const,
+      detail: item.body,
+    })),
+    ...(projects ?? []).map((project) => ({
+      id: `project-${project.id}`,
+      label: project.name,
+      cluster: "projects" as const,
+      detail: `Status: ${project.status.replaceAll("_", " ")}. Budget $${project.budget_spent_usd.toFixed(2)} of $${project.budget_limit_usd.toFixed(2)}.`,
+    })),
+    ...(leads ?? []).map((lead) => ({
+      id: `lead-${lead.id}`,
+      label: lead.company_name,
+      cluster: "leads" as const,
+      detail: `Status: ${lead.status}. Score: ${lead.score ?? "not scored"}. Next: ${lead.next_action ?? "decide next action"}.`,
+    })),
+  ];
+  return (
+    <GlassPanel className="p-6">
+      <p className="text-xs font-semibold uppercase tracking-[0.3em] text-live">Company Brain</p>
+      <h2 className="mt-2 text-2xl font-semibold tracking-tight text-paper">Everything connected, nothing from zero</h2>
+      <p className="mt-2 text-sm text-muted">
+        {nodes.length} connected nodes across agents, rules, projects and leads.
+      </p>
+      <div className="mt-4">
+        <BrainGraph nodes={nodes} />
+      </div>
+    </GlassPanel>
+  );
+}
+
 async function BrainSection() {
   await connection();
   const brain = await getBrain();
@@ -340,6 +391,9 @@ export default function Home() {
       </Suspense>
       <Suspense fallback={null}>
         <LeadsSection />
+      </Suspense>
+      <Suspense fallback={null}>
+        <BrainGraphSection />
       </Suspense>
       <Suspense fallback={null}>
         <BrainSection />
