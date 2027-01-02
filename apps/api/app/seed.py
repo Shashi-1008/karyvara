@@ -23,12 +23,18 @@ AGENTS = [
     ("Client Success", "Client Success", "Growth", "idle"),
     ("Finance", "Finance & Operations", "Operations", "idle"),
     ("Security", "Security Reviewer", "Quality", "idle"),
+    ("Healthcare Outreach", "Healthcare Industry Outreach", "Growth", "idle"),
+    ("Automotive Outreach", "Automotive Industry Outreach", "Growth", "idle"),
+    ("Finance Outreach", "Finance Industry Outreach", "Growth", "idle"),
 ]
 
 BRAIN = [
     ("Approval rule", "Pricing, proposals, client messages, contracts, payments and final delivery always need the Head's approval.", "rule", "shared"),
     ("No impersonation", "Agents draft; humans send. Agents never impersonate the Head externally.", "rule", "shared"),
     ("Independent verification", "The agent that builds never approves its own work. QA and Security review separately.", "rule", "shared"),
+    ("Healthcare pack", "Pain: missed appointments, phone booking load. Offer: online booking and reminders. Compliance: no patient data in outreach, no medical claims.", "industry_pack", "department"),
+    ("Automotive pack", "Pain: phone service bookings, no repeat follow-up. Offer: service booking, reminders, local search. Compliance: no pricing promises without Head approval.", "industry_pack", "department"),
+    ("Finance pack", "Pain: manual onboarding, slow documents, low trust. Offer: secure onboarding and trust-first website. Compliance: no financial advice or return promises.", "industry_pack", "department"),
 ]
 
 
