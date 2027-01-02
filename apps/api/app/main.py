@@ -7,7 +7,7 @@ the Head's approval, and every action is written to the audit log.
 
 import re
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from fastapi import Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -16,10 +16,10 @@ from sqlalchemy.orm import Session
 
 from app.db import get_db
 from app.auth import create_token, get_current_user, hash_password, verify_password
-from app.models import Agent, Approval, AuditLog, BrainItem, Lead, Project, Task, User, Workspace
+from app.models import Agent, Booking, Approval, AuditLog, BrainItem, Lead, Project, Task, User, Workspace
 from app.orchestrator import build_plan
 from app.outreach import draft_outreach, pack_for
-from app.schemas import AgentIn, AuthOut, LoginIn, RegisterIn, UserOut, AgentOut, ApprovalOut, AuditLogOut, BrainItemIn, BrainItemOut, BriefOut, DecisionIn, IntakeOut, IntentIn, IntentOut, LeadIn, LeadOut, ProjectDetailOut, ProjectIntakeIn, ProjectOut, TaskBlockIn, TaskOut
+from app.schemas import AgentIn, BookingIn, BookingOut, AuthOut, LoginIn, RegisterIn, UserOut, AgentOut, ApprovalOut, AuditLogOut, BrainItemIn, BrainItemOut, BriefOut, DecisionIn, IntakeOut, IntentIn, IntentOut, LeadIn, LeadOut, ProjectDetailOut, ProjectIntakeIn, ProjectOut, TaskBlockIn, TaskOut
 
 app = FastAPI(title="Karyvara API", version="0.1.0")
 
@@ -611,3 +611,77 @@ def unblock_task(task_id: uuid.UUID, db: Session = Depends(get_db), current_user
     db.commit()
     db.refresh(task)
     return task
+
+
+@app.post("/bookings", response_model=BookingOut, status_code=201)
+def create_booking(payload: BookingIn, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)) -> Booking:
+    workspace = tag_workspace(db, current_user)
+    if payload.industry not in {"healthcare", "automotive", "general"}:
+        raise HTTPException(status_code=422, detail="Booking industry must be healthcare, automotive or general")
+    if not 5 <= payload.duration_minutes <= 480:
+        raise HTTPException(status_code=422, detail="Duration must be 5-480 minutes")
+    if len(payload.customer_name.strip()) < 2 or len(payload.service.strip()) < 2:
+        raise HTTPException(status_code=422, detail="Customer and service are required")
+    starts = payload.starts_at if payload.starts_at.tzinfo else payload.starts_at.replace(tzinfo=timezone.utc)
+    ends = starts + timedelta(minutes=payload.duration_minutes)
+    existing = db.scalars(
+        select(Booking).where(Booking.workspace_id == workspace.id, Booking.status == "booked")
+    ).all()
+    for other in existing:
+        other_start = other.starts_at if other.starts_at.tzinfo else other.starts_at.replace(tzinfo=timezone.utc)
+        other_end = other_start + timedelta(minutes=other.duration_minutes)
+        if starts < other_end and other_start < ends:
+            raise HTTPException(status_code=409, detail=f"Time conflict with {other.customer_name} ({other.service})")
+    booking = Booking(
+        workspace_id=workspace.id,
+        customer_name=payload.customer_name.strip(),
+        customer_phone=payload.customer_phone,
+        service=payload.service.strip(),
+        industry=payload.industry,
+        starts_at=starts,
+        duration_minutes=payload.duration_minutes,
+        notes=payload.notes,
+    )
+    db.add(booking)
+    db.flush()
+    db.add(AuditLog(workspace_id=workspace.id, actor="Nishu", action="booking_created", detail=f"{booking.customer_name} booked {booking.service} ({booking.industry}).", entity_type="booking", entity_id=str(booking.id)))
+    db.commit()
+    db.refresh(booking)
+    return booking
+
+
+@app.get("/bookings", response_model=list[BookingOut])
+def list_bookings(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)) -> list[Booking]:
+    workspace = tag_workspace(db, current_user)
+    return list(db.scalars(select(Booking).where(Booking.workspace_id == workspace.id).order_by(Booking.starts_at)).all())
+
+
+@app.post("/bookings/{booking_id}/complete", response_model=BookingOut)
+def complete_booking(booking_id: uuid.UUID, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)) -> Booking:
+    workspace = tag_workspace(db, current_user)
+    booking = db.get(Booking, booking_id)
+    if booking is None or booking.workspace_id != workspace.id:
+        raise HTTPException(status_code=404, detail="Booking not found")
+    if booking.status != "booked":
+        raise HTTPException(status_code=409, detail="Booking is not active")
+    booking.status = "completed"
+    db.add(AuditLog(workspace_id=workspace.id, actor="Shashi", action="booking_completed", detail=f"{booking.customer_name} {booking.service} completed.", entity_type="booking", entity_id=str(booking.id)))
+    db.commit()
+    db.refresh(booking)
+    return booking
+
+
+@app.post("/bookings/{booking_id}/cancel", response_model=BookingOut)
+def cancel_booking(booking_id: uuid.UUID, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)) -> Booking:
+    workspace = tag_workspace(db, current_user)
+    booking = db.get(Booking, booking_id)
+    if booking is None or booking.workspace_id != workspace.id:
+        raise HTTPException(status_code=404, detail="Booking not found")
+    if booking.status != "booked":
+        raise HTTPException(status_code=409, detail="Booking is not active")
+    booking.status = "cancelled"
+    db.add(AuditLog(workspace_id=workspace.id, actor="Shashi", action="booking_cancelled", detail=f"{booking.customer_name} {booking.service} cancelled.", entity_type="booking", entity_id=str(booking.id)))
+    db.commit()
+    db.refresh(booking)
+    return booking
+

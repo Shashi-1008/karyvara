@@ -153,3 +153,22 @@ export type Lead = {
 export function getLeads(): Promise<Lead[] | null> {
   return getJson<Lead[]>("/leads");
 }
+
+
+export type Booking = {
+  id: string;
+  customer_name: string;
+  customer_phone: string | null;
+  service: string;
+  industry: string;
+  starts_at: string;
+  duration_minutes: number;
+  status: string;
+  reminder_sent: boolean;
+  notes: string;
+  created_at: string;
+};
+
+export function getBookings(): Promise<Booking[] | null> {
+  return getJson<Booking[]>("/bookings");
+}
