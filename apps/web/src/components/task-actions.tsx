@@ -11,6 +11,8 @@ export function TaskActions({ taskId, status }: { taskId: string; status: string
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [blocking, setBlocking] = useState(false);
+  const [rejecting, setRejecting] = useState(false);
+  const [feedback, setFeedback] = useState("");
   const [reason, setReason] = useState("");
 
   async function act(path: string, body?: object) {
@@ -25,6 +27,8 @@ export function TaskActions({ taskId, status }: { taskId: string; status: string
       if (!response.ok) throw new Error("task action failed");
       setBlocking(false);
       setReason("");
+      setRejecting(false);
+      setFeedback("");
       router.refresh();
     } catch {
       setError("Could not update task. Is the API running on port 8000?");
@@ -46,11 +50,28 @@ export function TaskActions({ taskId, status }: { taskId: string; status: string
 
   if (status === "in_review") {
     return (
-      <span className="ml-auto flex shrink-0 items-center gap-3">
+      <span className="ml-auto flex shrink-0 flex-wrap items-center justify-end gap-2">
         {error ? <span className="text-xs text-risk">{error}</span> : null}
-        <button type="button" disabled={busy} onClick={() => act("complete")} className="rounded-full bg-live px-3 py-1 text-xs font-semibold text-ink-950 transition hover:brightness-110 disabled:opacity-50">
-          {busy ? "Approving..." : "Approve deliverable"}
-        </button>
+        {rejecting ? (
+          <>
+            <input value={feedback} onChange={(event) => setFeedback(event.target.value)} placeholder="Fix this..." aria-label="Rework feedback" className="h-8 w-56 rounded-full border border-line bg-ink-950/60 px-3 text-xs text-paper placeholder:text-faint focus:border-risk/60 focus:outline-none" />
+            <button type="button" disabled={busy || feedback.trim().length < 5} onClick={() => act("reject", { feedback: feedback.trim() })} className="rounded-full bg-risk px-3 py-1 text-xs font-semibold text-ink-950 transition hover:brightness-110 disabled:opacity-50">
+              {busy ? "Sending..." : "Send back"}
+            </button>
+            <button type="button" disabled={busy} onClick={() => setRejecting(false)} className="rounded-full border border-line px-3 py-1 text-xs text-muted transition hover:text-paper disabled:opacity-50">
+              Cancel
+            </button>
+          </>
+        ) : (
+          <>
+            <button type="button" disabled={busy} onClick={() => setRejecting(true)} className="rounded-full border border-risk/50 px-3 py-1 text-xs font-medium text-risk transition hover:bg-risk/10 disabled:opacity-50">
+              Send back
+            </button>
+            <button type="button" disabled={busy} onClick={() => act("complete")} className="rounded-full bg-live px-3 py-1 text-xs font-semibold text-ink-950 transition hover:brightness-110 disabled:opacity-50">
+              {busy ? "Approving..." : "Approve deliverable"}
+            </button>
+          </>
+        )}
       </span>
     );
   }

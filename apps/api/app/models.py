@@ -113,6 +113,7 @@ class Task(Base, TimestampMixin):
     position: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     blocked_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
     deliverable: Mapped[str] = mapped_column(Text, default="", server_default="", nullable=False)
+    review_feedback: Mapped[str] = mapped_column(Text, default="", server_default="", nullable=False)
 
     project: Mapped["Project"] = relationship(back_populates="tasks")
 
