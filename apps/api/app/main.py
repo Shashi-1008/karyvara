@@ -20,6 +20,7 @@ from app.models import Agent, AgentRun, Booking, Approval, AuditLog, BrainItem, 
 from app.config import settings
 from app.llm import LLMUnavailable, generate
 from app.orchestrator import build_plan
+from app.sandbox import SANDBOX_INSTRUCTION, write_files
 from app.templates import template_for
 from app.outreach import draft_outreach, pack_for
 from app.schemas import AgentIn, BookingIn, BookingOut, AuthOut, LoginIn, RegisterIn, UserOut, AgentOut, ApprovalOut, AuditLogOut, BrainItemIn, BrainItemOut, BriefOut, DecisionIn, IntakeOut, IntentIn, IntentOut, LeadIn, LeadOut, ProjectDetailOut, ProjectIntakeIn, ProjectOut, TaskBlockIn, TaskRejectIn, TaskOut
@@ -767,12 +768,21 @@ def execute_task(task_id: uuid.UUID, db: Session = Depends(get_db), current_user
         + (f"Head feedback on previous attempt (fix exactly this):\n{task.review_feedback}\n\n" if task.review_feedback else "")
         + f"Format rule: {template_for(agent_role)}\n"
         + "Scope rule: do not add features not in scope. List them under Out of Scope or Open Questions.\n"
+        + (SANDBOX_INSTRUCTION if task.phase == "build" else "")
         + "Write the deliverable now. Keep it practical."
     )
     try:
         deliverable = generate(system, prompt)
     except LLMUnavailable as exc:
         raise HTTPException(status_code=503, detail=f"Local LLM unavailable. Start Ollama and pull the model. ({exc})") from exc
+    written_files: list[str] = []
+    if task.phase == "build":
+        try:
+            written_files = write_files(project.id, deliverable)
+        except ValueError as exc:
+            deliverable += f"\n\nSandbox: files rejected for safety: {exc}"
+        if written_files:
+            deliverable += "\n\nSandbox files written:\n" + "\n".join(f"- {name}" for name in written_files)
     task.deliverable = deliverable
     task.review_feedback = ""
     task.status = "in_review"
