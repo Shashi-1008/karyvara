@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { clearToken, getToken, saveToken } from "@/lib/auth-client";
+import { clearToken, saveToken } from "@/lib/auth-client";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8000";
 const inputClass =
@@ -78,7 +78,6 @@ export function AuthGate() {
 
 export function LogoutButton() {
   const router = useRouter();
-  if (!getToken()) return null;
   return (
     <button
       type="button"
