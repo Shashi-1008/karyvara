@@ -6,7 +6,7 @@ import { useState } from "react";
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8000";
 
 const inputClass =
-  "w-full rounded-xl border border-line bg-ink-800/60 px-4 py-3 text-sm text-paper outline-none placeholder:text-faint focus:border-live";
+  "w-full rounded-xl border border-line bg-ink-950/60 px-4 text-sm text-paper placeholder:text-faint focus:border-live/60 focus:outline-none";
 
 /** Teach the company a new rule. It enters the Brain and the audit log. */
 export function BrainAdd() {
@@ -65,7 +65,7 @@ export function BrainAdd() {
         <select
           value={visibility}
           onChange={(event) => setVisibility(event.target.value)}
-          className="rounded-full border border-line bg-ink-800 px-4 py-2 text-sm text-paper outline-none"
+          className="h-10 rounded-full border border-line bg-ink-800 pl-4 text-sm text-paper outline-none focus:border-live/60"
           aria-label="Visibility"
         >
           <option value="shared">Shared</option>
