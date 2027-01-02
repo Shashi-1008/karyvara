@@ -695,14 +695,35 @@ def execute_task(task_id: uuid.UUID, db: Session = Depends(get_db), current_user
     agent = db.get(Agent, task.assignee_agent_id) if task.assignee_agent_id else None
     agent_name = agent.name if agent else "Nishu"
     agent_role = agent.role if agent else "Chief of Staff"
-    brain_rules = db.scalars(
+    brain_items = db.scalars(
         select(BrainItem).where(BrainItem.workspace_id == project.workspace_id)
     ).all() if project else []
+    scope_lower = (project.scope_text if project else "").lower()
+    industry_keywords = {
+        "healthcare pack": ("dental", "clinic", "patient", "health"),
+        "automotive pack": ("garage", "automotive", "car ", "mot", "vehicle"),
+        "finance pack": ("finance", "bank", "loan", "insurance"),
+    }
+    brain_rules = []
+    for item in brain_items:
+        if item.kind == "industry_pack":
+            keywords = industry_keywords.get(item.title.lower(), ())
+            if not any(word in scope_lower for word in keywords):
+                continue
+        brain_rules.append(item)
     rules_text = "\n".join(f"- {item.title}: {item.body}" for item in brain_rules) or "- Follow the scope exactly."
+    previous_tasks = db.scalars(
+        select(Task)
+        .where(Task.project_id == project.id, Task.position < task.position, Task.deliverable != "")
+        .order_by(Task.position)
+    ).all() if project else []
+    previous_text = "\n\n".join(
+        f"[{prev.title}]\n{prev.deliverable[:3000]}" for prev in previous_tasks
+    ) or "No previous deliverables yet. You are first."
     system = (
         f"You are {agent_name}, {agent_role} at TAG, working inside Karyvara. "
         "Produce the actual deliverable for your assigned task: concrete, structured, ready for QA review. "
-        "Never invent client facts, prices or deadlines. Mark assumptions clearly."
+        "Never invent client facts, prices, cost estimates or deadlines. Default TAG stack is Next.js, FastAPI and PostgreSQL unless scope says otherwise. Mark assumptions clearly."
     )
     prompt = (
         f"Project: {project.name if project else 'Unknown'}\n"
@@ -711,6 +732,7 @@ def execute_task(task_id: uuid.UUID, db: Session = Depends(get_db), current_user
         f"Description: {task.description}\n"
         f"Definition of done: {task.definition_of_done}\n\n"
         f"Company Brain rules:\n{rules_text}\n\n"
+        f"Previous team deliverables (build on these, do not repeat):\n{previous_text}\n\n"
         "Write the deliverable now. Use headings and bullet points. Keep it practical."
     )
     try:
