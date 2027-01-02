@@ -165,3 +165,21 @@ class AgentRun(Base, TimestampMixin):
     model: Mapped[str | None] = mapped_column(String(120), nullable=True)
     cost_usd: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
     summary: Mapped[str] = mapped_column(Text, default="", nullable=False)
+
+
+class Lead(Base, TimestampMixin):
+    """A potential client. Manual intake in v1; no scraping or outreach."""
+
+    __tablename__ = "leads"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    workspace_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("workspaces.id"), nullable=False)
+    company_name: Mapped[str] = mapped_column(String(160), nullable=False)
+    contact_name: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    contact_role: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    source: Mapped[str] = mapped_column(String(60), default="manual", nullable=False)
+    status: Mapped[str] = mapped_column(String(40), default="new", nullable=False)
+    score: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    notes: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    next_action: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    converted_project_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("projects.id"), nullable=True)

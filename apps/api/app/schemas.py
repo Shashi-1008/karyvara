@@ -136,3 +136,29 @@ class AgentIn(BaseModel):
     role: str
     department: str
     kind: str = "ai"
+
+
+class LeadIn(BaseModel):
+    company_name: str
+    contact_name: str | None = None
+    contact_role: str | None = None
+    source: str = "manual"
+    score: int | None = None
+    notes: str = ""
+    next_action: str | None = None
+
+
+class LeadOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    company_name: str
+    contact_name: str | None
+    contact_role: str | None
+    source: str
+    status: str
+    score: int | None
+    notes: str
+    next_action: str | None
+    converted_project_id: uuid.UUID | None
+    created_at: datetime
