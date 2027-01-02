@@ -16,7 +16,8 @@ from sqlalchemy.orm import Session
 
 from app.db import get_db
 from app.auth import create_token, get_current_user, hash_password, verify_password
-from app.models import Agent, Booking, Approval, AuditLog, BrainItem, Lead, Project, Task, User, Workspace
+from app.models import Agent, AgentRun, Booking, Approval, AuditLog, BrainItem, Lead, Project, Task, User, Workspace
+from app.llm import LLMUnavailable, generate
 from app.orchestrator import build_plan
 from app.outreach import draft_outreach, pack_for
 from app.schemas import AgentIn, BookingIn, BookingOut, AuthOut, LoginIn, RegisterIn, UserOut, AgentOut, ApprovalOut, AuditLogOut, BrainItemIn, BrainItemOut, BriefOut, DecisionIn, IntakeOut, IntentIn, IntentOut, LeadIn, LeadOut, ProjectDetailOut, ProjectIntakeIn, ProjectOut, TaskBlockIn, TaskOut
@@ -274,8 +275,8 @@ def complete_task(task_id: uuid.UUID, db: Session = Depends(get_db), current_use
     project = db.get(Project, task.project_id)
     if project is None or project.workspace_id != workspace.id:
         raise HTTPException(status_code=404, detail="Task not found")
-    if task.status != "in_progress":
-        raise HTTPException(status_code=409, detail="Only an in-progress task can be completed")
+    if task.status not in {"in_progress", "in_review"}:
+        raise HTTPException(status_code=409, detail="Only an in-progress or in-review task can be completed")
     task.status = "done"
     next_task = db.scalar(
         select(Task)
@@ -684,4 +685,43 @@ def cancel_booking(booking_id: uuid.UUID, db: Session = Depends(get_db), current
     db.commit()
     db.refresh(booking)
     return booking
+
+
+@app.post("/tasks/{task_id}/execute", response_model=TaskOut)
+def execute_task(task_id: uuid.UUID, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)) -> Task:
+    task, project = get_task_or_404(task_id, db, current_user)
+    if task.status != "in_progress":
+        raise HTTPException(status_code=409, detail="Only an in-progress task can be executed")
+    agent = db.get(Agent, task.assignee_agent_id) if task.assignee_agent_id else None
+    agent_name = agent.name if agent else "Nishu"
+    agent_role = agent.role if agent else "Chief of Staff"
+    brain_rules = db.scalars(
+        select(BrainItem).where(BrainItem.workspace_id == project.workspace_id)
+    ).all() if project else []
+    rules_text = "\n".join(f"- {item.title}: {item.body}" for item in brain_rules) or "- Follow the scope exactly."
+    system = (
+        f"You are {agent_name}, {agent_role} at TAG, working inside Karyvara. "
+        "Produce the actual deliverable for your assigned task: concrete, structured, ready for QA review. "
+        "Never invent client facts, prices or deadlines. Mark assumptions clearly."
+    )
+    prompt = (
+        f"Project: {project.name if project else 'Unknown'}\n"
+        f"Scope: {project.scope_text if project else ''}\n\n"
+        f"Your task: {task.title}\n"
+        f"Description: {task.description}\n"
+        f"Definition of done: {task.definition_of_done}\n\n"
+        f"Company Brain rules:\n{rules_text}\n\n"
+        "Write the deliverable now. Use headings and bullet points. Keep it practical."
+    )
+    try:
+        deliverable = generate(system, prompt)
+    except LLMUnavailable as exc:
+        raise HTTPException(status_code=503, detail=f"Local LLM unavailable. Start Ollama and pull the model. ({exc})") from exc
+    task.deliverable = deliverable
+    task.status = "in_review"
+    db.add(AgentRun(workspace_id=project.workspace_id, agent_id=agent.id if agent else None, task_id=task.id, status="completed", model="llama3.2:3b", cost_usd=0.0, summary=f"{agent_name} produced deliverable for '{task.title}'."))
+    db.add(AuditLog(workspace_id=project.workspace_id, actor=agent_name, action="task_executed", detail=f"{agent_name} executed '{task.title}' on {project.name}; deliverable in review.", entity_type="task", entity_id=str(task.id)))
+    db.commit()
+    db.refresh(task)
+    return task
 

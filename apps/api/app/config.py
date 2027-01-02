@@ -8,6 +8,8 @@ class Settings(BaseSettings):
 
     auth_secret: str = "dev-only-change-me-in-production"
     auth_token_hours: int = 24
+    ollama_url: str = "http://127.0.0.1:11434"
+    llm_model: str = "llama3.2:3b"
 
     database_url: str = (
         "postgresql+psycopg://karyvara:karyvara_dev_password"

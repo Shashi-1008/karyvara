@@ -134,7 +134,7 @@ export async function ProjectsSection() {
                     {task.phase}
                   </span>
                   <span className="text-paper">{task.title}</span>
-                  {task.status === "in_progress" || task.status === "blocked" ? (
+                  {task.status === "in_progress" || task.status === "blocked" || task.status === "in_review" ? (
                     <TaskActions taskId={task.id} status={task.status} />
                   ) : (
                     <span className="ml-auto shrink-0 text-xs text-faint">
@@ -143,6 +143,12 @@ export async function ProjectsSection() {
                   )}
                   {task.status === "blocked" && task.blocked_reason ? (
                     <span className="w-full pl-10 text-xs text-decision">Blocked: {task.blocked_reason}</span>
+                  ) : null}
+                  {task.deliverable ? (
+                    <details className="w-full pl-10">
+                      <summary className="cursor-pointer text-xs font-semibold tracking-widest text-live uppercase">Agent deliverable</summary>
+                      <pre className="mt-2 max-h-96 overflow-auto rounded-xl border border-line bg-ink-950/60 p-4 text-xs leading-6 whitespace-pre-wrap text-muted">{task.deliverable}</pre>
+                    </details>
                   ) : null}
                 </li>
               ))}

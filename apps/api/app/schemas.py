@@ -85,6 +85,7 @@ class TaskOut(BaseModel):
     position: int
     assignee_agent_id: uuid.UUID | None
     blocked_reason: str | None = None
+    deliverable: str = ""
 
 
 class ProjectOut(BaseModel):
