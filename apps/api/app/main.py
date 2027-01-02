@@ -108,7 +108,36 @@ def me(current_user: User = Depends(get_current_user)) -> User:
 @app.get("/agents", response_model=list[AgentOut])
 def list_agents(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)) -> list[Agent]:
     workspace = tag_workspace(db, current_user)
-    return list(db.scalars(select(Agent).where(Agent.workspace_id == workspace.id).order_by(Agent.created_at)))
+    agents = list(db.scalars(select(Agent).where(Agent.workspace_id == workspace.id).order_by(Agent.created_at)))
+    active_agent_ids = set(db.scalars(
+        select(Task.assignee_agent_id)
+        .join(Project, Task.project_id == Project.id)
+        .where(
+            Project.workspace_id == workspace.id,
+            Task.status.in_(["in_progress", "in_review"]),
+            Task.assignee_agent_id.is_not(None),
+        )
+    ).all())
+    blocked_agent_ids = set(db.scalars(
+        select(Task.assignee_agent_id)
+        .join(Project, Task.project_id == Project.id)
+        .where(
+            Project.workspace_id == workspace.id,
+            Task.status == "blocked",
+            Task.assignee_agent_id.is_not(None),
+        )
+    ).all())
+    for agent in agents:
+        if agent.name == "Nishu":
+            agent.state = "live"
+        elif agent.id in blocked_agent_ids:
+            agent.state = "decision"
+        elif agent.id in active_agent_ids:
+            agent.state = "live"
+        else:
+            agent.state = "idle"
+    db.expunge_all()
+    return agents
 
 
 @app.get("/brain", response_model=list[BrainItemOut])

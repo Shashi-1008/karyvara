@@ -17,7 +17,7 @@ AGENTS = [
     ("Frontend", "Frontend Developer", "Engineering", "idle"),
     ("Backend", "Backend Developer", "Engineering", "idle"),
     ("AI/ML", "AI/ML Engineer", "Engineering", "idle"),
-    ("QA", "QA / Tester", "Quality", "verified"),
+    ("QA", "QA / Tester", "Quality", "idle"),
     ("DevOps", "DevOps", "Engineering", "idle"),
     ("Project Manager", "Project Manager", "Operations", "idle"),
     ("Client Success", "Client Success", "Growth", "idle"),
