@@ -14,9 +14,9 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.db import get_db
-from app.models import Agent, Approval, AuditLog, BrainItem, Project, Task, Workspace
+from app.models import Agent, Approval, AuditLog, BrainItem, Lead, Project, Task, Workspace
 from app.orchestrator import build_plan
-from app.schemas import AgentIn, AgentOut, ApprovalOut, AuditLogOut, BrainItemIn, BrainItemOut, BriefOut, DecisionIn, IntakeOut, IntentIn, IntentOut, ProjectDetailOut, ProjectIntakeIn, ProjectOut, TaskOut
+from app.schemas import AgentIn, AgentOut, ApprovalOut, AuditLogOut, BrainItemIn, BrainItemOut, BriefOut, DecisionIn, IntakeOut, IntentIn, IntentOut, LeadIn, LeadOut, ProjectDetailOut, ProjectIntakeIn, ProjectOut, TaskOut
 
 app = FastAPI(title="Karyvara API", version="0.1.0")
 
@@ -395,3 +395,44 @@ def create_agent(payload: AgentIn, db: Session = Depends(get_db)) -> Agent:
     db.commit()
     db.refresh(agent)
     return agent
+
+
+LEAD_SOURCES = {"manual", "sales_agent", "referral", "inbound"}
+
+
+@app.post("/leads", response_model=LeadOut, status_code=201)
+def create_lead(payload: LeadIn, db: Session = Depends(get_db)) -> Lead:
+    workspace = tag_workspace(db)
+    company = payload.company_name.strip()
+    if len(company) < 2:
+        raise HTTPException(status_code=422, detail="Company name is too short")
+    if payload.source not in LEAD_SOURCES:
+        raise HTTPException(status_code=422, detail="Unknown lead source")
+    if payload.score is not None and not 0 <= payload.score <= 100:
+        raise HTTPException(status_code=422, detail="Score must be between 0 and 100")
+    lead = Lead(
+        workspace_id=workspace.id,
+        company_name=company,
+        contact_name=payload.contact_name,
+        contact_role=payload.contact_role,
+        source=payload.source,
+        status="new",
+        score=payload.score,
+        notes=payload.notes,
+        next_action=payload.next_action,
+    )
+    db.add(lead)
+    db.flush()
+    db.add(AuditLog(workspace_id=workspace.id, actor="Shashi", action="lead_created", detail=f"{company} added as a new lead.", entity_type="lead", entity_id=str(lead.id)))
+    db.commit()
+    db.refresh(lead)
+    return lead
+
+
+@app.get("/leads", response_model=list[LeadOut])
+def list_leads(status: str | None = None, db: Session = Depends(get_db)) -> list[Lead]:
+    workspace = tag_workspace(db)
+    query = select(Lead).where(Lead.workspace_id == workspace.id)
+    if status:
+        query = query.where(Lead.status == status)
+    return list(db.scalars(query.order_by(Lead.created_at.desc())))
