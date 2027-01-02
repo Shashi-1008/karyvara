@@ -7,7 +7,7 @@ import { GlassPanel } from "./glass-panel";
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8000";
 
 const inputClass =
-  "w-full rounded-xl border border-line bg-ink-950/60 px-4 py-3 text-sm text-paper placeholder:text-faint focus:border-live focus:outline-none";
+  "w-full rounded-xl border border-line bg-ink-950/60 px-4 text-sm text-paper placeholder:text-faint focus:border-live/60 focus:outline-none";
 
 /** Hand Nishu a scope document. She plans; nothing starts without approval. */
 export function ScopeIntake() {

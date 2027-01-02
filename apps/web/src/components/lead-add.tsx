@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8000";
-const inputClass = "w-full rounded-xl border border-line bg-ink-950/60 px-4 py-3 text-sm text-paper placeholder:text-faint focus:border-live/60 focus:outline-none";
+const inputClass = "w-full rounded-xl border border-line bg-ink-950/60 px-4 text-sm text-paper placeholder:text-faint focus:border-live/60 focus:outline-none";
 
 export function LeadAdd() {
   const router = useRouter();
@@ -64,7 +64,7 @@ export function LeadAdd() {
         <input className={inputClass} value={score} onChange={(e) => setScore(e.target.value)} placeholder="Score 0-100 (optional)" type="number" min="0" max="100" />
         <input className={inputClass} value={nextAction} onChange={(e) => setNextAction(e.target.value)} placeholder="Next action (optional)" />
       </div>
-      <textarea className={`${inputClass} mt-3`} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Why this lead? Buying signal, need, budget hint..." rows={2} />
+      <textarea className={`${inputClass} mt-3 py-3`} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Why this lead? Buying signal, need, budget hint..." rows={2} />
       <div className="mt-4 flex flex-wrap items-center gap-4">
         <button type="submit" disabled={busy} className="rounded-full bg-live px-5 py-2.5 text-sm font-semibold text-ink-950 transition hover:brightness-110 disabled:opacity-50">
           {busy ? "Adding..." : "Add lead"}
