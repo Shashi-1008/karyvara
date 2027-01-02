@@ -111,6 +111,7 @@ class Task(Base, TimestampMixin):
     definition_of_done: Mapped[str] = mapped_column(Text, default="", nullable=False)
     depends_on: Mapped[list] = mapped_column(JSONB, default=list, nullable=False)
     position: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    blocked_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     project: Mapped["Project"] = relationship(back_populates="tasks")
 

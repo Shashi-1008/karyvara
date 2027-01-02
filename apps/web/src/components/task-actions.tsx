@@ -5,38 +5,69 @@ import { useState } from "react";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8000";
 
-export function TaskActions({ taskId }: { taskId: string }) {
+export function TaskActions({ taskId, status }: { taskId: string; status: string }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [blocking, setBlocking] = useState(false);
+  const [reason, setReason] = useState("");
 
-  async function complete() {
+  async function act(path: string, body?: object) {
     setBusy(true);
     setError("");
     try {
-      const response = await fetch(`${API_URL}/tasks/${taskId}/complete`, {
+      const response = await fetch(`${API_URL}/tasks/${taskId}/${path}`, {
         method: "POST",
+        headers: body ? { "Content-Type": "application/json" } : undefined,
+        body: body ? JSON.stringify(body) : undefined,
       });
-      if (!response.ok) throw new Error("complete failed");
+      if (!response.ok) throw new Error("task action failed");
+      setBlocking(false);
+      setReason("");
       router.refresh();
     } catch {
-      setError("Could not complete task. Is the API running on port 8000?");
+      setError("Could not update task. Is the API running on port 8000?");
     } finally {
       setBusy(false);
     }
   }
 
+  if (status === "blocked") {
+    return (
+      <span className="ml-auto flex shrink-0 items-center gap-3">
+        {error ? <span className="text-xs text-risk">{error}</span> : null}
+        <button type="button" disabled={busy} onClick={() => act("unblock")} className="rounded-full border border-decision/60 px-3 py-1 text-xs font-medium text-decision transition hover:bg-decision/10 disabled:opacity-50">
+          {busy ? "Working..." : "Unblock"}
+        </button>
+      </span>
+    );
+  }
+
+  if (status !== "in_progress") return null;
+
   return (
-    <span className="ml-auto flex shrink-0 items-center gap-3">
+    <span className="ml-auto flex shrink-0 flex-wrap items-center justify-end gap-2">
       {error ? <span className="text-xs text-risk">{error}</span> : null}
-      <button
-        type="button"
-        disabled={busy}
-        onClick={complete}
-        className="rounded-full border border-live/50 px-3 py-1 text-xs font-medium text-live transition hover:bg-live/10 disabled:opacity-50"
-      >
-        {busy ? "Working…" : "Mark done"}
-      </button>
+      {blocking ? (
+        <>
+          <input value={reason} onChange={(event) => setReason(event.target.value)} placeholder="Blocked because..." aria-label="Blocked reason" className="h-8 w-52 rounded-full border border-line bg-ink-950/60 px-3 text-xs text-paper placeholder:text-faint focus:border-decision/60 focus:outline-none" />
+          <button type="button" disabled={busy || reason.trim().length < 5} onClick={() => act("block", { reason: reason.trim() })} className="rounded-full bg-decision px-3 py-1 text-xs font-semibold text-ink-950 transition hover:brightness-110 disabled:opacity-50">
+            {busy ? "Blocking..." : "Confirm block"}
+          </button>
+          <button type="button" disabled={busy} onClick={() => setBlocking(false)} className="rounded-full border border-line px-3 py-1 text-xs text-muted transition hover:text-paper disabled:opacity-50">
+            Cancel
+          </button>
+        </>
+      ) : (
+        <>
+          <button type="button" disabled={busy} onClick={() => setBlocking(true)} className="rounded-full border border-decision/50 px-3 py-1 text-xs font-medium text-decision transition hover:bg-decision/10 disabled:opacity-50">
+            Block
+          </button>
+          <button type="button" disabled={busy} onClick={() => act("complete")} className="rounded-full border border-live/50 px-3 py-1 text-xs font-medium text-live transition hover:bg-live/10 disabled:opacity-50">
+            {busy ? "Working..." : "Mark done"}
+          </button>
+        </>
+      )}
     </span>
   );
 }

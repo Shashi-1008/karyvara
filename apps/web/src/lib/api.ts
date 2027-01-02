@@ -75,6 +75,7 @@ export type ProjectTask = {
   definition_of_done: string;
   position: number;
   assignee_agent_id: string | null;
+  blocked_reason: string | null;
 };
 
 export type Project = {
