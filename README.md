@@ -38,7 +38,7 @@ Most agent demos let agents act freely. Karyvara is built on control:
 
 ## Run locally
 
-Prerequisites: Node LTS, Python 3.12, uv, Docker.
+Prerequisites: Node LTS, Python 3.12, uv, Docker, Ollama with llama3.2:3b for agent execution.
 
 1. Database: `docker compose up -d`
 2. API: `cd apps/api && uv sync && uv run uvicorn app.main:app --reload --port 8000`
@@ -50,34 +50,46 @@ Copy `.env.example` to `.env` for local configuration. Never commit `.env`.
 
 ## Status
 
-Sprint 1 in progress (January 2027). Day 1 (1 January 2027) shipped through
-14 merged pull requests, each gated by CI (web lint + build, API tests):
+Sprint 1 in progress (January 2027). Day 1 (1 January 2027) shipped the
+command deck and orchestration core through 15 merged pull requests.
+Day 2 (2 January 2027) shipped through PR #32, each gated by CI
+(web lint + build, 19 API tests):
 
-- Design system: colour-semantic tokens (teal live, amber decision, green
-  verified, rose risk), glass panels, presence orbs, decision cards, intent bar
-- Multi-workspace PostgreSQL data model (10 tables) with seeded company:
-  Head, AI Chief of Staff and specialist agents
-- Live command deck reading agents, brief, projects, Brain, audit log and
-  decisions from the API — no fake data, honest offline fallback
-- Scope intake: paste a scope document, the orchestrator creates a phased
-  9-task plan (discovery, design, build, independent QA + security verify,
-  handover) assigned by role
-- Approval gates: plan approval starts work, final task queues handover
-  approval, approving handover marks the project done
-- Task board with mark-done flow, morning brief (done / in progress /
-  blocked / needs you), Brain rules with visibility, audit log
-- Intent bar answers plain-words questions from live company data
-  (status, blocked, decisions, projects, Brain, team)
-- Hire agents and teach the Brain new rules from the deck
+- Leads front door: add, qualify and convert a lead into a project through
+  the normal plan-approval gate, with industry field and industry outreach
+  agents (healthcare, automotive, finance) that draft outreach for the
+  Head's approval — agents never send directly
+- Budget guardrail display per project, blocked-task flow with required
+  reason, morning brief with lead counts
+- Company Brain constellation: interactive nebula graph of agents, rules,
+  projects and leads, with cursor interaction and hover detail
+- Alembic migrations own the schema; seed no longer creates tables
+- Auth: register/login, PBKDF2 password hashing, signed expiring tokens,
+  every data route workspace-isolated and verified live with a second
+  workspace that sees none of the first workspace's data
+- Top navigation with separate Home, Projects, Leads, Brain and Decisions
+  pages; unified form-field design standard across the deck
+- Agent execution: Run agent on a task calls a local LLM through a
+  provider adapter (Ollama, llama3.2:3b — free and private) with the
+  agent's role, project scope, definition of done, relevant Company Brain
+  rules and previous team deliverables. The deliverable lands in review,
+  the Head approves it, the next agent starts. Guardrails forbid invented
+  prices, cost estimates and deadlines
+- Booking module (clinic/garage appointments with conflict detection)
+  built as a vertical add-on and parked outside the main navigation while
+  the core multi-agent company workflow is the focus
 
-Verified end to end on Day 1: scope in, plan approved, all tasks completed,
-handover approved, project done.
+Verified end to end on Day 2: lead converted, plan approved, all 9 tasks
+executed by specialist agents with deliverables approved by the Head,
+independent QA and security tasks included, handover approved, project
+done, every step in the audit log.
 
-This is an orchestration platform under active development. Agents do not yet
-execute real code or contact real clients; planning and intent answers are
-deterministic rule-based v1, with LLM execution planned behind the same
-interfaces, approval gates and sandboxing. Next: auth, migrations,
-constellation view, budget display, evaluation scorecard, public demo.
+Honest limits: agents produce text deliverables, not yet code in a
+sandboxed repository; they do not contact real clients. Planning and
+intent answers are deterministic rule-based v1. The small local model
+writes usable discovery and build specifications but generic QA/security
+output, so a stronger model option, role-specific prompts and a
+reject/rework loop are next, with evaluation scorecard and public demo.
 
 ## Architecture
 
