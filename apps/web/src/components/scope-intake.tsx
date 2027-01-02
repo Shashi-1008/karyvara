@@ -1,5 +1,6 @@
 "use client";
 
+import { authHeaders } from "@/lib/auth-client";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { GlassPanel } from "./glass-panel";
@@ -27,7 +28,7 @@ export function ScopeIntake() {
     try {
       const response = await fetch(`${API_URL}/projects/intake`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...authHeaders() },
         body: JSON.stringify({
           name: name.trim(),
           client_name: clientName.trim() || null,

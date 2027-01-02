@@ -1,3 +1,4 @@
+import { AuthGate, LogoutButton } from "@/components/auth-gate";
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { DecisionCard } from "@/components/decision-card";
@@ -12,6 +13,7 @@ import { LeadAdd } from "@/components/lead-add";
 import { LeadActions } from "@/components/lead-actions";
 import { PresenceOrb } from "@/components/presence-orb";
 import {
+
   getAgents,
   getApprovals,
   getAudit,
@@ -21,6 +23,9 @@ import {
   getProject,
   getProjects,
 } from "@/lib/api";
+
+// Auth cookie decides the deck, so this route renders per request.
+export const instant = false;
 
 function initials(name: string): string {
   return name
@@ -354,7 +359,27 @@ async function DecisionsSection() {
   );
 }
 
-export default function Home() {
+export default async function Home() {
+  const { cookies } = await import("next/headers");
+  const loggedIn = Boolean((await cookies()).get("karyvara_token")?.value);
+  if (!loggedIn) {
+    return (
+      <main className="mx-auto flex min-h-screen w-full max-w-5xl flex-col gap-8 px-6 py-14">
+        <header className="text-center">
+          <p className="text-xs font-semibold tracking-[0.35em] text-live uppercase">
+            Karyvara by TAG
+          </p>
+          <h1 className="mt-4 text-5xl font-semibold tracking-tight text-paper sm:text-6xl">
+            One head. Many minds.
+          </h1>
+          <p className="mx-auto mt-4 max-w-xl text-base leading-7 text-muted">
+            Your AI company team, under your command.
+          </p>
+        </header>
+        <AuthGate />
+      </main>
+    );
+  }
   return (
     <main className="mx-auto flex min-h-screen w-full max-w-5xl flex-col gap-8 px-6 py-14">
       <header className="text-center">
@@ -370,6 +395,7 @@ export default function Home() {
         </p>
       </header>
 
+      <div className="flex items-center justify-end"><LogoutButton /></div>
       <IntentBar />
 
       <Suspense

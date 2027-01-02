@@ -1,5 +1,6 @@
 "use client";
 
+import { authHeaders } from "@/lib/auth-client";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -24,7 +25,7 @@ export function BrainAdd() {
     try {
       const response = await fetch(`${API_URL}/brain`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...authHeaders() },
         body: JSON.stringify({ title, body, visibility }),
       });
       if (!response.ok) throw new Error("brain add failed");

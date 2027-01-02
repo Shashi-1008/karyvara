@@ -1,5 +1,6 @@
 "use client";
 
+import { authHeaders } from "@/lib/auth-client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
@@ -15,7 +16,7 @@ export function LeadActions({ leadId, status }: { leadId: string; status: string
     setBusy(true);
     setError(null);
     try {
-      const response = await fetch(`${API_URL}/leads/${leadId}/${action}`, { method: "POST" });
+      const response = await fetch(`${API_URL}/leads/${leadId}/${action}`, { method: "POST", headers: authHeaders() });
       if (!response.ok) throw new Error("action failed");
       router.refresh();
     } catch {

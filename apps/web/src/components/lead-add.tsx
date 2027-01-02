@@ -1,5 +1,6 @@
 "use client";
 
+import { authHeaders } from "@/lib/auth-client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
@@ -26,7 +27,7 @@ export function LeadAdd() {
     try {
       const response = await fetch(`${API_URL}/leads`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...authHeaders() },
         body: JSON.stringify({
           company_name: company.trim(),
           contact_name: contact.trim() || null,
