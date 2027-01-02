@@ -125,19 +125,22 @@ async function ProjectsSection() {
             <BudgetBar spent={project.budget_spent_usd} limit={project.budget_limit_usd} />
             <ol className="mt-5 flex flex-col gap-3">
               {project.tasks.map((task) => (
-                <li key={task.id} className="flex items-baseline gap-4 text-sm">
+                <li key={task.id} className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm">
                   <span className="w-6 shrink-0 text-faint tabular-nums">{task.position}</span>
                   <span className="w-24 shrink-0 text-xs tracking-widest text-muted uppercase">
                     {task.phase}
                   </span>
                   <span className="text-paper">{task.title}</span>
-                  {task.status === "in_progress" ? (
-                    <TaskActions taskId={task.id} />
+                  {task.status === "in_progress" || task.status === "blocked" ? (
+                    <TaskActions taskId={task.id} status={task.status} />
                   ) : (
                     <span className="ml-auto shrink-0 text-xs text-faint">
                       {task.status.replaceAll("_", " ")}
                     </span>
                   )}
+                  {task.status === "blocked" && task.blocked_reason ? (
+                    <span className="w-full pl-10 text-xs text-decision">Blocked: {task.blocked_reason}</span>
+                  ) : null}
                 </li>
               ))}
             </ol>

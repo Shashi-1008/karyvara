@@ -84,6 +84,7 @@ class TaskOut(BaseModel):
     definition_of_done: str
     position: int
     assignee_agent_id: uuid.UUID | None
+    blocked_reason: str | None = None
 
 
 class ProjectOut(BaseModel):
@@ -164,3 +165,7 @@ class LeadOut(BaseModel):
     next_action: str | None
     converted_project_id: uuid.UUID | None
     created_at: datetime
+
+
+class TaskBlockIn(BaseModel):
+    reason: str

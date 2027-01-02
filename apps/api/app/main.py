@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 from app.db import get_db
 from app.models import Agent, Approval, AuditLog, BrainItem, Lead, Project, Task, Workspace
 from app.orchestrator import build_plan
-from app.schemas import AgentIn, AgentOut, ApprovalOut, AuditLogOut, BrainItemIn, BrainItemOut, BriefOut, DecisionIn, IntakeOut, IntentIn, IntentOut, LeadIn, LeadOut, ProjectDetailOut, ProjectIntakeIn, ProjectOut, TaskOut
+from app.schemas import AgentIn, AgentOut, ApprovalOut, AuditLogOut, BrainItemIn, BrainItemOut, BriefOut, DecisionIn, IntakeOut, IntentIn, IntentOut, LeadIn, LeadOut, ProjectDetailOut, ProjectIntakeIn, ProjectOut, TaskBlockIn, TaskOut
 
 app = FastAPI(title="Karyvara API", version="0.1.0")
 
@@ -480,3 +480,43 @@ def convert_lead(lead_id: uuid.UUID, db: Session = Depends(get_db)) -> IntakeOut
     db.add(AuditLog(workspace_id=lead.workspace_id, actor="Nishu", action="lead_converted", detail=f"{lead.company_name} converted to a project; plan approval queued.", entity_type="lead", entity_id=str(lead.id)))
     db.commit()
     return intake
+
+
+def get_task_or_404(task_id: uuid.UUID, db: Session) -> tuple[Task, Project]:
+    workspace = tag_workspace(db)
+    task = db.get(Task, task_id)
+    if task is None:
+        raise HTTPException(status_code=404, detail="Task not found")
+    project = db.get(Project, task.project_id)
+    if project is None or project.workspace_id != workspace.id:
+        raise HTTPException(status_code=404, detail="Task not found")
+    return task, project
+
+
+@app.post("/tasks/{task_id}/block", response_model=TaskOut)
+def block_task(task_id: uuid.UUID, payload: TaskBlockIn, db: Session = Depends(get_db)) -> Task:
+    task, project = get_task_or_404(task_id, db)
+    reason = payload.reason.strip()
+    if len(reason) < 5:
+        raise HTTPException(status_code=422, detail="Give a clear blocked reason")
+    if task.status != "in_progress":
+        raise HTTPException(status_code=409, detail="Only an in-progress task can be blocked")
+    task.status = "blocked"
+    task.blocked_reason = reason
+    db.add(AuditLog(workspace_id=project.workspace_id, actor="Nishu", action="task_blocked", detail=f"{project.name}: '{task.title}' blocked. {reason}", entity_type="task", entity_id=str(task.id)))
+    db.commit()
+    db.refresh(task)
+    return task
+
+
+@app.post("/tasks/{task_id}/unblock", response_model=TaskOut)
+def unblock_task(task_id: uuid.UUID, db: Session = Depends(get_db)) -> Task:
+    task, project = get_task_or_404(task_id, db)
+    if task.status != "blocked":
+        raise HTTPException(status_code=409, detail="Only a blocked task can be unblocked")
+    task.status = "in_progress"
+    task.blocked_reason = None
+    db.add(AuditLog(workspace_id=project.workspace_id, actor="Shashi", action="task_unblocked", detail=f"{project.name}: '{task.title}' unblocked and back in progress.", entity_type="task", entity_id=str(task.id)))
+    db.commit()
+    db.refresh(task)
+    return task
