@@ -88,3 +88,12 @@ select option {
   background: var(--color-ink-900);
   color: var(--color-paper);
 }
+
+
+/* Deliverable text selection stays inside its box. */
+.deliverable-text {
+  user-select: text;
+  -webkit-user-select: text;
+  overscroll-behavior: contain;
+  contain: content;
+}
