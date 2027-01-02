@@ -20,6 +20,7 @@ from app.models import Agent, AgentRun, Booking, Approval, AuditLog, BrainItem, 
 from app.config import settings
 from app.llm import LLMUnavailable, generate
 from app.orchestrator import build_plan
+from app.templates import template_for
 from app.outreach import draft_outreach, pack_for
 from app.schemas import AgentIn, BookingIn, BookingOut, AuthOut, LoginIn, RegisterIn, UserOut, AgentOut, ApprovalOut, AuditLogOut, BrainItemIn, BrainItemOut, BriefOut, DecisionIn, IntakeOut, IntentIn, IntentOut, LeadIn, LeadOut, ProjectDetailOut, ProjectIntakeIn, ProjectOut, TaskBlockIn, TaskRejectIn, TaskOut
 
@@ -764,7 +765,9 @@ def execute_task(task_id: uuid.UUID, db: Session = Depends(get_db), current_user
         f"Company Brain rules:\n{rules_text}\n\n"
         f"Previous team deliverables (build on these, do not repeat):\n{previous_text}\n\n"
         + (f"Head feedback on previous attempt (fix exactly this):\n{task.review_feedback}\n\n" if task.review_feedback else "")
-        + "Write the deliverable now. Use headings and bullet points. Keep it practical."
+        + f"Format rule: {template_for(agent_role)}\n"
+        + "Scope rule: do not add features not in scope. List them under Out of Scope or Open Questions.\n"
+        + "Write the deliverable now. Keep it practical."
     )
     try:
         deliverable = generate(system, prompt)
