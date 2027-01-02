@@ -20,7 +20,7 @@ from app.models import Agent, AgentRun, Booking, Approval, AuditLog, BrainItem, 
 from app.llm import LLMUnavailable, generate
 from app.orchestrator import build_plan
 from app.outreach import draft_outreach, pack_for
-from app.schemas import AgentIn, BookingIn, BookingOut, AuthOut, LoginIn, RegisterIn, UserOut, AgentOut, ApprovalOut, AuditLogOut, BrainItemIn, BrainItemOut, BriefOut, DecisionIn, IntakeOut, IntentIn, IntentOut, LeadIn, LeadOut, ProjectDetailOut, ProjectIntakeIn, ProjectOut, TaskBlockIn, TaskOut
+from app.schemas import AgentIn, BookingIn, BookingOut, AuthOut, LoginIn, RegisterIn, UserOut, AgentOut, ApprovalOut, AuditLogOut, BrainItemIn, BrainItemOut, BriefOut, DecisionIn, IntakeOut, IntentIn, IntentOut, LeadIn, LeadOut, ProjectDetailOut, ProjectIntakeIn, ProjectOut, TaskBlockIn, TaskRejectIn, TaskOut
 
 app = FastAPI(title="Karyvara API", version="0.1.0")
 
@@ -762,17 +762,35 @@ def execute_task(task_id: uuid.UUID, db: Session = Depends(get_db), current_user
         f"Definition of done: {task.definition_of_done}\n\n"
         f"Company Brain rules:\n{rules_text}\n\n"
         f"Previous team deliverables (build on these, do not repeat):\n{previous_text}\n\n"
-        "Write the deliverable now. Use headings and bullet points. Keep it practical."
+        + (f"Head feedback on previous attempt (fix exactly this):\n{task.review_feedback}\n\n" if task.review_feedback else "")
+        + "Write the deliverable now. Use headings and bullet points. Keep it practical."
     )
     try:
         deliverable = generate(system, prompt)
     except LLMUnavailable as exc:
         raise HTTPException(status_code=503, detail=f"Local LLM unavailable. Start Ollama and pull the model. ({exc})") from exc
     task.deliverable = deliverable
+    task.review_feedback = ""
     task.status = "in_review"
-    db.add(AgentRun(workspace_id=project.workspace_id, agent_id=agent.id if agent else None, task_id=task.id, status="completed", model="llama3.2:3b", cost_usd=0.0, summary=f"{agent_name} produced deliverable for '{task.title}'."))
+    db.add(AgentRun(workspace_id=project.workspace_id, agent_id=agent.id if agent else None, task_id=task.id, status="completed", model=settings.llm_model, cost_usd=0.0, summary=f"{agent_name} produced deliverable for '{task.title}'."))
     db.add(AuditLog(workspace_id=project.workspace_id, actor=agent_name, action="task_executed", detail=f"{agent_name} executed '{task.title}' on {project.name}; deliverable in review.", entity_type="task", entity_id=str(task.id)))
     db.commit()
     db.refresh(task)
     return task
 
+
+
+@app.post("/tasks/{task_id}/reject", response_model=TaskOut)
+def reject_task(task_id: uuid.UUID, payload: TaskRejectIn, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)) -> Task:
+    task, project = get_task_or_404(task_id, db, current_user)
+    feedback = payload.feedback.strip()
+    if len(feedback) < 5:
+        raise HTTPException(status_code=422, detail="Feedback must explain what to fix")
+    if task.status != "in_review":
+        raise HTTPException(status_code=409, detail="Only an in-review deliverable can be sent back")
+    task.status = "in_progress"
+    task.review_feedback = feedback
+    db.add(AuditLog(workspace_id=project.workspace_id, actor="Shashi", action="deliverable_rejected", detail=f"{project.name}: '{task.title}' sent back. Feedback: {feedback}", entity_type="task", entity_id=task.id))
+    db.commit()
+    db.refresh(task)
+    return task

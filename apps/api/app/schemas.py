@@ -86,6 +86,7 @@ class TaskOut(BaseModel):
     assignee_agent_id: uuid.UUID | None
     blocked_reason: str | None = None
     deliverable: str = ""
+    review_feedback: str = ""
 
 
 class ProjectOut(BaseModel):
@@ -225,3 +226,7 @@ class BookingOut(BaseModel):
     reminder_sent: bool
     notes: str
     created_at: datetime
+
+
+class TaskRejectIn(BaseModel):
+    feedback: str
